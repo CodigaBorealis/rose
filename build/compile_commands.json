@@ -1,0 +1,14 @@
+[
+{
+  "directory": "/home/xd/Projects/roseplayer/build",
+  "command": "/usr/bin/c++  -I/home/xd/Projects/roseplayer -isystem /usr/include/taglib -std=c++23 -o CMakeFiles/Roseplayer.dir/main.cpp.o -c /home/xd/Projects/roseplayer/main.cpp",
+  "file": "/home/xd/Projects/roseplayer/main.cpp",
+  "output": "CMakeFiles/Roseplayer.dir/main.cpp.o"
+},
+{
+  "directory": "/home/xd/Projects/roseplayer/build",
+  "command": "/usr/bin/c++  -I/home/xd/Projects/roseplayer -isystem /usr/include/taglib -std=c++23 -o CMakeFiles/Roseplayer.dir/src/Database.cpp.o -c /home/xd/Projects/roseplayer/src/Database.cpp",
+  "file": "/home/xd/Projects/roseplayer/src/Database.cpp",
+  "output": "CMakeFiles/Roseplayer.dir/src/Database.cpp.o"
+}
+]

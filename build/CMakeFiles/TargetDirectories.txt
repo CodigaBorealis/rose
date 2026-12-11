@@ -1,0 +1,3 @@
+/home/xd/Projects/roseplayer/build/CMakeFiles/Roseplayer.dir
+/home/xd/Projects/roseplayer/build/CMakeFiles/edit_cache.dir
+/home/xd/Projects/roseplayer/build/CMakeFiles/rebuild_cache.dir

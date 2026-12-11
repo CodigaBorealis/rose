@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/xd/Projects/roseplayer/build/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
