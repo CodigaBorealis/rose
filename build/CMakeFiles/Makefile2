@@ -85,12 +85,12 @@ clean: CMakeFiles/Roseplayer.dir/clean
 CMakeFiles/Roseplayer.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/xd/Projects/roseplayer/build/CMakeFiles --progress-num=1,2,3 "Built target Roseplayer"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/xd/Projects/roseplayer/build/CMakeFiles --progress-num=1,2,3,4 "Built target Roseplayer"
 .PHONY : CMakeFiles/Roseplayer.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/Roseplayer.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/xd/Projects/roseplayer/build/CMakeFiles 3
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/xd/Projects/roseplayer/build/CMakeFiles 4
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/Roseplayer.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/xd/Projects/roseplayer/build/CMakeFiles 0
 .PHONY : CMakeFiles/Roseplayer.dir/rule
@@ -102,7 +102,7 @@ Roseplayer: CMakeFiles/Roseplayer.dir/rule
 # codegen rule for target.
 CMakeFiles/Roseplayer.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/xd/Projects/roseplayer/build/CMakeFiles --progress-num=1,2,3 "Finished codegen for target Roseplayer"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/home/xd/Projects/roseplayer/build/CMakeFiles --progress-num=1,2,3,4 "Finished codegen for target Roseplayer"
 .PHONY : CMakeFiles/Roseplayer.dir/codegen
 
 # clean rule for target.

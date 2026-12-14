@@ -24,6 +24,7 @@ pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
 add_executable(Roseplayer
     main.cpp
     src/Database.cpp
+    src/PlaybackBackend.cpp
 )
 
 target_link_libraries(Roseplayer

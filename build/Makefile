@@ -192,6 +192,30 @@ src/Database.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/src/Database.cpp.s
 .PHONY : src/Database.cpp.s
 
+src/PlaybackBackend.o: src/PlaybackBackend.cpp.o
+.PHONY : src/PlaybackBackend.o
+
+# target to build an object file
+src/PlaybackBackend.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o
+.PHONY : src/PlaybackBackend.cpp.o
+
+src/PlaybackBackend.i: src/PlaybackBackend.cpp.i
+.PHONY : src/PlaybackBackend.i
+
+# target to preprocess a source file
+src/PlaybackBackend.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.i
+.PHONY : src/PlaybackBackend.cpp.i
+
+src/PlaybackBackend.s: src/PlaybackBackend.cpp.s
+.PHONY : src/PlaybackBackend.s
+
+# target to generate assembly for a file
+src/PlaybackBackend.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Roseplayer.dir/build.make CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.s
+.PHONY : src/PlaybackBackend.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -208,6 +232,9 @@ help:
 	@echo "... src/Database.o"
 	@echo "... src/Database.i"
 	@echo "... src/Database.s"
+	@echo "... src/PlaybackBackend.o"
+	@echo "... src/PlaybackBackend.i"
+	@echo "... src/PlaybackBackend.s"
 .PHONY : help
 
 

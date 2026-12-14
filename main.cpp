@@ -1,6 +1,10 @@
+#include "roseplayer/Player/PlaybackBackend.hpp"
 
 int main(){
 
-    
-    return 0;
+    Rose::PlaybackBackend backend{};
+
+    backend.playTrack("");
+
+    return 0;   
 }

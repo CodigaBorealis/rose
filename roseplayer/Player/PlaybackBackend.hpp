@@ -44,9 +44,14 @@ namespace Rose{
         void setPan(float pan);
 
         void pauseCurrent();
+        void unpauseCurrent();
         void stopCurrent();
+        void loopCurrent();
+        void stopLoopingCurrent();
 
         PlaybackInfo getPlaybackInfo() const;
+
+        //void update();
 
         private:
 

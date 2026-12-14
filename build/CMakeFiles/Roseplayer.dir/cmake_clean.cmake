@@ -4,6 +4,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/Roseplayer.dir/main.cpp.o.d"
   "CMakeFiles/Roseplayer.dir/src/Database.cpp.o"
   "CMakeFiles/Roseplayer.dir/src/Database.cpp.o.d"
+  "CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o"
+  "CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o.d"
   "Roseplayer"
   "Roseplayer.pdb"
 )

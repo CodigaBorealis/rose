@@ -10,6 +10,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/xd/Projects/roseplayer/main.cpp" "CMakeFiles/Roseplayer.dir/main.cpp.o" "gcc" "CMakeFiles/Roseplayer.dir/main.cpp.o.d"
   "/home/xd/Projects/roseplayer/src/Database.cpp" "CMakeFiles/Roseplayer.dir/src/Database.cpp.o" "gcc" "CMakeFiles/Roseplayer.dir/src/Database.cpp.o.d"
+  "/home/xd/Projects/roseplayer/src/PlaybackBackend.cpp" "CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o" "gcc" "CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o.d"
   "" "Roseplayer" "gcc" "CMakeFiles/Roseplayer.dir/link.d"
   )
 

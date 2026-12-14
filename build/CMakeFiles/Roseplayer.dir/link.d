@@ -4,6 +4,7 @@ Roseplayer: \
   /usr/lib/gcc/x86_64-pc-linux-gnu/16/crtbeginS.o \
   CMakeFiles/Roseplayer.dir/main.cpp.o \
   CMakeFiles/Roseplayer.dir/src/Database.cpp.o \
+  CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o \
   /usr/lib/libftxui-screen.a \
   /usr/lib/libftxui-dom.a \
   /usr/lib/libftxui-component.a \
@@ -249,6 +250,8 @@ Roseplayer: \
 CMakeFiles/Roseplayer.dir/main.cpp.o:
 
 CMakeFiles/Roseplayer.dir/src/Database.cpp.o:
+
+CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o:
 
 /usr/lib/libftxui-screen.a:
 

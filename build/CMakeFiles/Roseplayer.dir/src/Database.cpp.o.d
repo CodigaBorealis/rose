@@ -194,5 +194,7 @@ CMakeFiles/Roseplayer.dir/src/Database.cpp.o: \
  /usr/include/c++/16/bits/istream.tcc \
  /usr/include/c++/16/bits/sstream.tcc /usr/include/c++/16/codecvt \
  /usr/include/c++/16/bits/fs_dir.h /usr/include/c++/16/bits/fs_ops.h \
+ /home/xd/Projects/roseplayer/roseplayer/Database/SqliteHelpers.hpp \
+ /usr/include/sqlite3.h \
  /home/xd/Projects/roseplayer/roseplayer/Core/Types.hpp \
  /usr/include/c++/16/chrono /usr/include/c++/16/bits/chrono_io.h
