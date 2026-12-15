@@ -54,25 +54,28 @@ namespace Rose{
 
     
     
-    std::optional<Song> getSongData(SongID song);
-    std::optional<Playlist> getPlaylistData(PlaylistID playlist);
-    std::optional<Album> getAlbum(AlbumID album);
-    std::optional<Artwork> getArtwork(ArtworkID artwork);
+    std::optional<Song> getSongData(SongID song) const;
+    std::optional<Playlist> getPlaylistData(PlaylistID playlist) const;
+    std::optional<Album> getAlbum(AlbumID album) const;
+    std::optional<Artwork> getArtwork(ArtworkID artwork) const;
 
-    std::vector<Song> getSongsByAlbum(AlbumID album);
-    std::vector<Song> getSongsByArtist(ArtistID artist);
-    std::vector<Album> getAlbumsByArtist(ArtistID artist);
-    std::vector<PlaylistEntry> getPlaylistEntries(PlaylistID playlist);
+    std::vector<Song> getSongsByAlbum(AlbumID album) const;
+    std::vector<Song> getSongsByArtist(ArtistID artist) const;
+    std::vector<Album> getAlbumsByArtist(ArtistID artist) const;
+    std::vector<PlaylistEntry> getPlaylistEntries(PlaylistID playlist) const;
 
-    std::vector<Song> getAllSongs();
-    std::vector<Playlist> getAllPlaylists();
-    std::vector<Album> getAllAlbums();
-    std::vector<Artwork> getAllArtwork();
+    std::vector<Song> getAllSongs() const;
+    std::vector<Playlist> getAllPlaylists() const;
+    std::vector<Album> getAllAlbums() const;
+    std::vector<Artwork> getAllArtwork() const;
     
-    std::optional<std::uint64_t> findIDByName(std::string_view name, const char * selectQuery);
+    std::optional<std::uint64_t> findIDByName(std::string_view name, const char * selectQuery) const;
     ArtistID getOrCreateArtist(std::string_view name);
     GenreID getOrCreateGenre(std::string_view name);
     AlbumID getOrCreateAlbum(std::string_view title);
+
+    std::optional<SongID> getSongID(std::string_view name) const;
+    std::optional<PlaylistID> getPlaylistID(std::string_view name) const;
 
     private:
 

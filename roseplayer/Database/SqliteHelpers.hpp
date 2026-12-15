@@ -344,6 +344,8 @@ namespace Rose::SQL{
         inline constexpr const char* DELETE_ONE_ALBUM = "DELETE FROM Albums WHERE id = ?;";
         inline constexpr const char* DELETE_ALBUM_ARTISTS_BY_ALBUM = "DELETE FROM AlbumArtists WHERE album_id = ?;";
 
+        inline constexpr const char* GET_SONG_ID_IF_IT_EXISTS = "SELECT id FROM Songs WHERE title = ? COLLATE NOCASE ORDER BY id ASC LIMIT 1;";
+        inline constexpr const char* GET_PLAYLIST_ID_IF_IT_EXISTS = "SELECT id FROM Playlists WHERE name = ? COLLATE NOCASE ORDER BY id ASC LIMIT 1;";
     } 
 
     inline void check(sqlite3* db, int result){

@@ -185,7 +185,7 @@ namespace Rose{
     return id;
 }
 
-    std::optional<std::uint64_t> Database::findIDByName(std::string_view name, const char* selectQuery){
+    std::optional<std::uint64_t> Database::findIDByName(std::string_view name, const char* selectQuery) const{
 
         SQL::Statement stmt{impl->db.get(), selectQuery};
 
@@ -555,7 +555,7 @@ namespace Rose{
             return true;
     }
 
-    std::optional<Song> Database::getSongData(SongID id){
+    std::optional<Song> Database::getSongData(SongID id) const{
 
         Song song{};
 
@@ -628,42 +628,42 @@ namespace Rose{
         return song;
     }
 
-    std::optional<Playlist> Database::getPlaylistData(PlaylistID playlist){
+    std::optional<Playlist> Database::getPlaylistData(PlaylistID playlist) const{
 
         return {};
     }
 
-    std::optional<Album> Database::getAlbum(AlbumID album){
+    std::optional<Album> Database::getAlbum(AlbumID album) const{
 
         return {};
 
     }
 
-    std::optional<Artwork> Database::getArtwork(ArtworkID artwork){
-
-        return {};
-        
-    }
-
-    std::vector<Song> Database::getSongsByAlbum(AlbumID album){
+    std::optional<Artwork> Database::getArtwork(ArtworkID artwork) const{
 
         return {};
         
     }
 
-    std::vector<Song> Database::getSongsByArtist(ArtistID artist){
+    std::vector<Song> Database::getSongsByAlbum(AlbumID album) const{
 
         return {};
         
     }
 
-    std::vector<Album> Database::getAlbumsByArtist(ArtistID artist){
+    std::vector<Song> Database::getSongsByArtist(ArtistID artist) const{
 
         return {};
         
     }
 
-    std::vector<PlaylistEntry> Database::getPlaylistEntries(PlaylistID playlist){
+    std::vector<Album> Database::getAlbumsByArtist(ArtistID artist) const{
+
+        return {};
+        
+    }
+
+    std::vector<PlaylistEntry> Database::getPlaylistEntries(PlaylistID playlist) const{
 
         std::vector<PlaylistEntry> entries{};
 
@@ -687,7 +687,7 @@ namespace Rose{
                 
             }
 
-    std::vector<Song> Database::getAllSongs(){
+    std::vector<Song> Database::getAllSongs() const{
 
         std::vector<SongID> ids{};
 
@@ -718,20 +718,20 @@ namespace Rose{
         return songs;        
     }
 
-    std::vector<Playlist> Database::getAllPlaylists(){
+    std::vector<Playlist> Database::getAllPlaylists() const{
 
         return {};
         
     }
 
-    std::vector<Album> Database::getAllAlbums(){
+    std::vector<Album> Database::getAllAlbums() const{
 
         std::vector<Album> result{};
 
         return result;
     }
 
-    std::vector<Artwork> Database::getAllArtwork(){
+    std::vector<Artwork> Database::getAllArtwork() const{
 
         std::vector<Artwork> result{};
 
@@ -772,6 +772,21 @@ namespace Rose{
         insert.execute();
 
         return {lastInsertID(impl->db.get())};
+    }
+
+    std::optional<SongID> Database::getSongID(std::string_view name) const{
+
+        if(auto existing = findIDByName(name, SQL::Queries::GET_SONG_ID_IF_IT_EXISTS)) return SongID{*existing};
+
+        return std::nullopt;
+    }
+
+    std::optional<PlaylistID> Database::getPlaylistID(std::string_view name) const{
+
+        if(auto existing = findIDByName(name, SQL::Queries::GET_PLAYLIST_ID_IF_IT_EXISTS)) return PlaylistID{*existing};
+
+        return std::nullopt;
+
     }
 
 }

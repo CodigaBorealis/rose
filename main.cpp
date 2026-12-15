@@ -1,5 +1,7 @@
 #include "roseplayer/Core/Types.hpp"
+#include "roseplayer/Database/LibraryManager.hpp"
 #include "roseplayer/Database/SqliteHelpers.hpp"
+#include "roseplayer/Database/LibraryManager.hpp"
 #include "roseplayer/Player/Player.hpp"
 #include <iostream>
 #include <thread>
@@ -8,10 +10,12 @@
 
 int main(){
 
-    Rose::Player player{"/home/xd/Downloads"};
+    Rose::LibraryManager manager{"/home/xd/Downloads"};
 
-    player.database().addSong("/home/xd/Downloads/bgm.ogg");
-    player.database().addSong("/home/xd/Downloads/Aoi Chou.mp3");
+    manager.addSong("/home/xd/Downloads/bgm.ogg");
+    manager.addSong("/home/xd/Downloads/Aoi Chou.mp3");
+
+    Rose::Player player{manager};
 
     std::atomic<bool> running{true};
 
@@ -25,7 +29,7 @@ int main(){
             switch(command) {
 
                 case 'p':
-                    player.playTrack(Rose::SongID{1});
+                    player.playTrack(*manager.getSongID("bgm"));
                     break;
 
                 case 'r':
@@ -37,7 +41,7 @@ int main(){
                     break;
 
                 case 'k':
-                    player.playTrack(Rose::SongID{2});
+                    player.playTrack(*manager.getSongID("Aoi CHOU"));
                     break;
 
                 case '9':

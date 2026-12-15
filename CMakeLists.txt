@@ -28,6 +28,7 @@ add_executable(Roseplayer
     src/Decoder.cpp
     src/Player.cpp
     src/MetadataReader.cpp
+    src/LibraryManager.cpp
 )
 
 target_link_libraries(Roseplayer
