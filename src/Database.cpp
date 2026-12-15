@@ -1,7 +1,9 @@
 #include "roseplayer/Database/Database.hpp"
 #include "roseplayer/Database/SqliteHelpers.hpp"
 #include "roseplayer/Core/Types.hpp"
+#include "roseplayer/Metadata/MetadataReader.hpp"
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -9,6 +11,7 @@
 #include <stdexcept>
 #include <vector>
 #include <iostream>
+
 namespace Rose{
 
     struct Database::Impl{
@@ -35,7 +38,7 @@ namespace Rose{
 
                 db.reset(connection);
 
-                SQL::execute(db.get(), SQL::InitDBQuery);
+                SQL::execute(db.get(), SQL::Queries::INIT_DB);
 
             }
 
@@ -50,9 +53,9 @@ namespace Rose{
             return duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         }
 
-        std::int64_t lastInsertID(sqlite3* db){
+        std::uint64_t lastInsertID(sqlite3* db){
 
-            return sqlite3_last_insert_rowid(db);
+            return static_cast<std::uint64_t>(sqlite3_last_insert_rowid(db));
         }
 
         bool exists(sqlite3* db, const char* query, std::int64_t id){
@@ -72,63 +75,130 @@ namespace Rose{
 
     Database::~Database() = default;
 
-    SongID Database::addSong(std::filesystem::path filepath){
+    SongID Database::addSong(const std::filesystem::path& filepath){
 
-        auto normalized = std::filesystem::weakly_canonical(filepath);
+    std::error_code ec{};
 
-        if(!std::filesystem::exists(normalized)) throw std::runtime_error("Audio file does not exist");
+    const auto normalized = std::filesystem::weakly_canonical(filepath, ec);
 
-        std::error_code ec{};
+    const std::filesystem::path targetPath = ec ? filepath : normalized;
 
-        SQL::Transaction transaction(impl->db.get());
+    if(!std::filesystem::exists(targetPath)) throw std::runtime_error("Audio file does not exist");
+    
 
-        const auto now = nowTimestamp();
+    const std::string normalizedStr = targetPath.string();
 
-        SongID id{};
+    {
+        SQL::Statement check(impl->db.get(), "SELECT song_id FROM AudioFiles WHERE path = ? LIMIT 1;");
 
-        {
-            SQL::Statement statement(impl->db.get(), "INSERT INTO Songs (title, date_added) VALUES (?, ?);");
+        check.bind(1, normalizedStr);
 
-            const std::string title = normalized.stem().string();
+        if(check.step()) return SongID{static_cast<std::uint64_t>(check.integer(0))};
+        
+    }
 
-            statement.bind(1, title);
-            statement.bind(2, now);
-            statement.execute();
+    const auto meta = Metadata::getMetadata(targetPath);
 
-            id.id = lastInsertID(impl->db.get());
-        }
+    SQL::Transaction transaction(impl->db.get());
 
-        {
+    const auto now = nowTimestamp();
 
-            SQL::Statement statement(impl->db.get(), "INSERT INTO AudioFiles (song_id, path, file_size) " "VALUES (?, ?, ?);");
+    std::optional<AlbumID> albumRowID{};
 
-            std::error_code ec{};
+    if(meta && !meta->album.empty()) albumRowID = getOrCreateAlbum(meta->album);
+    
 
-            const auto fileSize = std::filesystem::file_size(normalized, ec);
+    SongID id{};
 
-            statement.bind(1, static_cast<std::int64_t>(id.id));
-            statement.bind(2, normalized.string());
-            statement.bind(3, static_cast<std::int64_t>(ec ? 0 : fileSize));
+    {
+        SQL::Statement statement{impl->db.get(), SQL::Queries::INSERT_ONE_SONG_FULL};
 
-            statement.execute();
-        }
+        const std::string title = (meta && !meta->title.empty()) ? meta->title : targetPath.stem().string();
 
-        {
+        const auto durationMs = meta ? meta->duration.count() : 0;
 
-            SQL::Statement statement(impl->db.get(), "INSERT INTO PlaybackStatistics (song_id) VALUES (?);");
+        const auto trackNum = meta ? static_cast<std::int64_t>(meta->trackNumber) : 0;
 
-            statement.bind(1, static_cast<std::int64_t>(id.id));
-            statement.execute();
-        }
+        statement.bind(1, title);
+        
+        albumRowID ? statement.bind(2, static_cast<std::int64_t>(albumRowID->id)) : statement.bindNull(2);
 
-        transaction.commit();
+        statement.bind(3, static_cast<std::int64_t>(durationMs));
+        statement.bind(4, trackNum);
+        statement.bind(5, now);
+        statement.execute();
 
-        return id;
+        id.id = lastInsertID(impl->db.get());
+    }
+
+    {
+        SQL::Statement statement(impl->db.get(), SQL::Queries::INSERT_ONE_AUDIO_FILE);
+
+        std::error_code sizeEc{};
+
+        const auto fileSize = std::filesystem::file_size(targetPath, sizeEc);
+
+        statement.bind(1, static_cast<std::int64_t>(id.id));
+
+        statement.bind(2, normalizedStr);
+
+        statement.bind(3, static_cast<std::int64_t>(sizeEc ? 0 : fileSize));
+        
+        statement.execute();
+    }
+
+    if(meta && !meta->artist.empty()){
+
+        const auto artistId = getOrCreateArtist(meta->artist);
+        SQL::Statement linkArtist(impl->db.get(), SQL::Queries::INSERT_ONE_SONG_ARTIST);
+
+        linkArtist.bind(1, static_cast<std::int64_t>(id.id));
+        linkArtist.bind(2, static_cast<std::int64_t>(artistId.id));
+        linkArtist.bind(3, static_cast<std::uint32_t>(0));
+        linkArtist.bind(4, static_cast<std::uint32_t>(0));
+        linkArtist.execute();
+    }
+
+    if (meta && !meta->genre.empty()){
+
+        const auto genreId = getOrCreateGenre(meta->genre);
+
+        SQL::Statement linkGenre(impl->db.get(), SQL::Queries::INSERT_ONE_SONG_GENRE);
+
+        linkGenre.bind(1, static_cast<std::int64_t>(id.id));
+
+        linkGenre.bind(2, static_cast<std::int64_t>(genreId.id));
+
+        linkGenre.execute();
+    }
+
+    {
+        SQL::Statement statement(impl->db.get(), SQL::Queries::INSERT_ONE_PLAYBACK_STATS);
+
+        statement.bind(1, static_cast<std::int64_t>(id.id));
+
+        statement.execute();
+    }
+
+    transaction.commit();
+
+    return id;
+}
+
+    std::optional<std::uint64_t> Database::findIDByName(std::string_view name, const char* selectQuery){
+
+        SQL::Statement stmt{impl->db.get(), selectQuery};
+
+        stmt.bind(1, name);
+
+        if(stmt.step()) return static_cast<std::uint64_t>(stmt.integer(0));
+        
+        return std::nullopt;
     }
 
     bool Database::removeSong(SongID id){
 
-        SQL::Statement statement(impl->db.get(), "DELETE FROM Songs WHERE id = ?;");
+        SQL::Statement statement(impl->db.get(), SQL::Queries::DELETE_ONE_SONG);
 
         statement.bind(1, static_cast<std::int64_t>(id.id));
         statement.execute();
@@ -141,16 +211,7 @@ namespace Rose{
         SQL::Transaction transaction(impl->db.get());
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                UPDATE Songs
-                SET title = ?,
-                    album_id = ?,
-                    duration = ?,
-                    release_date = ?,
-                    track_number = ?,
-                    disc_number = ?
-                WHERE id = ?;
-            )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_ONE_SONG);
 
         statement.bind(1, song.title);
 
@@ -175,18 +236,14 @@ namespace Rose{
     }
 
     {
-        SQL::Statement remove(impl->db.get(), "DELETE FROM SongArtists WHERE song_id = ?;");
+        SQL::Statement remove(impl->db.get(), SQL::Queries::DELETE_SONG_ARTISTS_BY_SONG);
 
         remove.bind(1, static_cast<std::int64_t>(song.id.id));
         remove.execute();
 
         for(const auto& credit : song.artists){
 
-                SQL::Statement insert(impl->db.get(),R"SQL(
-                        INSERT INTO SongArtists
-                        (song_id, artist_id, role, position)
-                        VALUES (?, ?, ?, ?);
-                    )SQL");
+                SQL::Statement insert(impl->db.get(), SQL::Queries::INSERT_ONE_SONG_ARTIST);
 
                 insert.bind(1, static_cast<std::int64_t>(song.id.id));
                 insert.bind(2, static_cast<std::int64_t>(credit.artist.id));
@@ -204,11 +261,7 @@ namespace Rose{
 
     PlaylistID Database::createPlaylist(std::string_view name){
 
-        SQL::Statement statement(impl->db.get(), R"SQL(
-                    INSERT INTO Playlists
-                    (name, creation_date, last_update_date)
-                    VALUES (?, ?, ?);
-                )SQL");
+        SQL::Statement statement(impl->db.get(), SQL::Queries::DELETE_ONE_PLAYLIST);
 
             const auto now = nowTimestamp();
 
@@ -218,12 +271,12 @@ namespace Rose{
 
             statement.execute();
 
-            return PlaylistID{static_cast<std::uint64_t>(lastInsertID(impl->db.get()))};
+            return {lastInsertID(impl->db.get())};
     }
 
     bool Database::removePlaylist(PlaylistID id){
 
-        SQL::Statement statement(impl->db.get(), "DELETE FROM Playlists WHERE id = ?;");
+        SQL::Statement statement(impl->db.get(), SQL::Queries::DELETE_ONE_PLAYLIST);
 
         statement.bind(1, static_cast<std::int64_t>(id.id));
         statement.execute();
@@ -234,13 +287,7 @@ namespace Rose{
 
     bool Database::updatePlaylist(const Playlist& playlist){
 
-        SQL::Statement statement(impl->db.get(), R"SQL(
-                    UPDATE Playlists
-                    SET name = ?,
-                        artwork_id = ?,
-                        last_update_date = ?
-                    WHERE id = ?;
-                )SQL");
+        SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_ONE_PLAYLIST);
 
         statement.bind(1, playlist.name);
 
@@ -266,11 +313,7 @@ namespace Rose{
         SQL::Transaction transaction(impl->db.get());
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    UPDATE PlaylistEntries
-                    SET position = -position - 1
-                    WHERE playlist_id = ? AND position >= ?;
-                )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_PLAYLIST_ENTRIES_SHIFT_INSERT_NEGATE);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.bind(2, static_cast<std::int64_t>(position));
@@ -278,22 +321,14 @@ namespace Rose{
         }
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    UPDATE PlaylistEntries
-                    SET position = -position
-                    WHERE playlist_id = ? AND position < 0;
-                )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_PLAYLIST_ENTRIES_NEGATED_TO_POSITIVE);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.execute();
         }
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    INSERT INTO PlaylistEntries
-                    (playlist_id, song_id, position, date_added)
-                    VALUES (?, ?, ?, ?);
-                )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::INSERT_ONE_PLAYLIST_ENTRY);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.bind(2, static_cast<std::int64_t>(song.id));
@@ -304,8 +339,7 @@ namespace Rose{
         }
 
         {
-            SQL::Statement statement(impl->db.get(), "UPDATE Playlists SET last_update_date = ? WHERE id = ?;"
-            );
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_PLAYLIST_LAST_UPDATED);
 
             statement.bind(1, nowTimestamp());
             statement.bind(2, static_cast<std::int64_t>(playlist.id));
@@ -329,12 +363,7 @@ namespace Rose{
         std::int64_t removedPosition = -1;
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    SELECT position FROM PlaylistEntries
-                    WHERE playlist_id = ? AND song_id = ?
-                    ORDER BY position LIMIT 1;
-                )SQL"
-            );
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_PLAYLIST_ENTRY_POSITION);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.bind(2, static_cast<std::int64_t>(song.id));
@@ -345,11 +374,7 @@ namespace Rose{
         }
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    DELETE FROM PlaylistEntries
-                    WHERE playlist_id = ? AND song_id = ? AND position = ?;
-                )SQL"
-            );
+            SQL::Statement statement(impl->db.get(), SQL::Queries::DELETE_ONE_PLAYLIST_ENTRY_AT_POS);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.bind(2, static_cast<std::int64_t>(song.id));
@@ -358,12 +383,7 @@ namespace Rose{
         }
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    UPDATE PlaylistEntries
-                    SET position = -position - 1
-                    WHERE playlist_id = ? AND position > ?;
-                )SQL"
-            );
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_PLAYLIST_ENTRIES_SHIFT_REMOVE_NEGATE);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.bind(2, removedPosition);
@@ -371,19 +391,14 @@ namespace Rose{
         }
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    UPDATE PlaylistEntries
-                    SET position = -position - 2
-                    WHERE playlist_id = ? AND position < 0;
-                )SQL"
-            );
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_PLAYLIST_ENTRIES_NEGATED_TO_SHIFTED);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
             statement.execute();
         }
 
         {
-            SQL::Statement statement(impl->db.get(), "UPDATE Playlists SET last_update_date = ? WHERE id = ?;");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_PLAYLIST_LAST_UPDATED);
 
             statement.bind(1, nowTimestamp());
             statement.bind(2, static_cast<std::int64_t>(playlist.id));
@@ -403,18 +418,7 @@ namespace Rose{
         AlbumID id{};
 
         {
-            SQL::Statement statement(impl->db.get(),R"SQL(
-                    INSERT INTO Albums (
-                        title,
-                        artwork_id,
-                        label,
-                        catalog_number,
-                        total_tracks,
-                        total_discs,
-                        is_compilation
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?);
-                )SQL");
+            SQL::Statement statement(impl->db.get(),SQL::Queries::INSERT_ONE_ALBUM_FULL);
 
             statement.bind(1, album.title);
 
@@ -456,11 +460,7 @@ namespace Rose{
 
         for(const auto& artist : album.artists){
 
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                    INSERT INTO AlbumArtists
-                    (album_id, artist_id, position)
-                    VALUES (?, ?, ?);
-                )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::INSERT_ONE_ALBUM_ARTIST);
 
             statement.bind(1, static_cast<std::int64_t>(id.id));
             statement.bind(2, static_cast<std::int64_t>(artist.id));
@@ -477,7 +477,7 @@ namespace Rose{
 
     bool Database::removeAlbum(AlbumID id){
 
-        SQL::Statement statement(impl->db.get(), "DELETE FROM Albums WHERE id = ?;");
+        SQL::Statement statement(impl->db.get(), SQL::Queries::DELETE_ONE_ALBUM);
 
         statement.bind(1, static_cast<std::int64_t>(id.id));
         statement.execute();
@@ -491,17 +491,7 @@ namespace Rose{
         SQL::Transaction transaction(impl->db.get());
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                        UPDATE Albums
-                        SET title = ?,
-                            artwork_id = ?,
-                            label = ?,
-                            catalog_number = ?,
-                            total_tracks = ?,
-                            total_discs = ?,
-                            is_compilation = ?
-                        WHERE id = ?;
-                    )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::UPDATE_ONE_ALBUM);
 
             statement.bind(1, album.title);
 
@@ -543,7 +533,7 @@ namespace Rose{
         }
 
         {
-            SQL::Statement remove(impl->db.get(), "DELETE FROM AlbumArtists WHERE album_id = ?;");
+            SQL::Statement remove(impl->db.get(), SQL::Queries::DELETE_ALBUM_ARTISTS_BY_ALBUM);
 
             remove.bind(1, static_cast<std::int64_t>(album.id.id));
             remove.execute();
@@ -551,11 +541,7 @@ namespace Rose{
 
             for(std::size_t x = 0; x < album.artists.size(); ++x){
 
-                SQL::Statement insert(impl->db.get(), R"SQL(
-                        INSERT INTO AlbumArtists
-                        (album_id, artist_id, position)
-                        VALUES (?, ?, ?);
-                    )SQL");
+                SQL::Statement insert(impl->db.get(), SQL::Queries::INSERT_ONE_ALBUM_ARTIST);
 
                 insert.bind(1, static_cast<std::int64_t>(album.id.id));
                 insert.bind(2, static_cast<std::int64_t>(album.artists[x].id));
@@ -574,22 +560,7 @@ namespace Rose{
         Song song{};
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                SELECT
-                s.id,
-                s.title,
-                s.album_id,
-                s.duration,
-                s.track_number,
-                s.disc_number,
-                a.path
-                FROM Songs s
-                LEFT JOIN AudioFiles a
-                ON a.song_id = s.id
-                        WHERE s.id = ?
-                        ORDER BY a.id
-                        LIMIT 1;
-                    )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_ONE_SONG_WITH_AUDIO);
 
             statement.bind(1, static_cast<std::int64_t>(id.id));
 
@@ -620,12 +591,7 @@ namespace Rose{
         }
 
         {
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                        SELECT artist_id, role, position
-                        FROM SongArtists
-                        WHERE song_id = ?
-                        ORDER BY position;
-                    )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_SONG_ARTISTS_BY_SONG);
 
             statement.bind(1, static_cast<std::int64_t>(id.id));
 
@@ -645,7 +611,7 @@ namespace Rose{
 
         {
             
-            SQL::Statement statement(impl->db.get(), "SELECT genre_id FROM SongGenres WHERE song_id = ?;");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_SONG_GENRES_BY_SONG);
 
             statement.bind(1, static_cast<std::int64_t>(id.id));
 
@@ -701,15 +667,7 @@ namespace Rose{
 
         std::vector<PlaylistEntry> entries{};
 
-            SQL::Statement statement(impl->db.get(), R"SQL(
-                SELECT
-                song_id,
-                position,
-                    date_added
-                FROM PlaylistEntries
-                WHERE playlist_id = ?
-                ORDER BY position ASC;
-            )SQL");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_PLAYLIST_ENTRIES_BY_PLAYLIST);
 
             statement.bind(1, static_cast<std::int64_t>(playlist.id));
 
@@ -734,7 +692,7 @@ namespace Rose{
         std::vector<SongID> ids{};
 
         {
-            SQL::Statement statement(impl->db.get(), "SELECT id FROM Songs ORDER BY id;");
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_ALL_SONG_IDS);
 
             while (statement.step()){
 
@@ -779,4 +737,41 @@ namespace Rose{
 
         return result;
     }
+
+    ArtistID Database::getOrCreateArtist(std::string_view name){
+
+        if(auto existing = findIDByName(name, SQL::Queries::GET_ARTIST_ID_IF_IT_EXISTS)) return {*existing};
+
+        SQL::Statement insert{impl->db.get(), SQL::Queries::INSERT_ONE_ARTIST};
+
+        insert.bind(1, name);
+        insert.execute();
+
+        return {lastInsertID(impl->db.get())};
+    }
+
+    GenreID Database::getOrCreateGenre(std::string_view name){
+
+        if(auto existing = findIDByName(name, SQL::Queries::GET_GENRE_ID_IF_IT_EXISTS)) return {*existing};
+
+        SQL::Statement insert{impl->db.get(), SQL::Queries::INSERT_ONE_GENRE};
+
+        insert.bind(1, name);
+        insert.execute();
+
+        return {lastInsertID(impl->db.get())};
+    }
+
+    AlbumID Database::getOrCreateAlbum(std::string_view title){
+
+        if(auto existing = findIDByName(title, SQL::Queries::GET_ALBUM_ID_IF_IT_EXISTS)) return {*existing};
+
+        SQL::Statement insert{impl->db.get(), SQL::Queries::INSERT_ONE_ALBUM};
+
+        insert.bind(1, title);
+        insert.execute();
+
+        return {lastInsertID(impl->db.get())};
+    }
+
 }

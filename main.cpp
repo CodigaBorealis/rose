@@ -1,4 +1,5 @@
 #include "roseplayer/Core/Types.hpp"
+#include "roseplayer/Database/SqliteHelpers.hpp"
 #include "roseplayer/Player/Player.hpp"
 #include <iostream>
 #include <thread>
@@ -8,6 +9,9 @@
 int main(){
 
     Rose::Player player{"/home/xd/Downloads"};
+
+    player.database().addSong("/home/xd/Downloads/bgm.ogg");
+    player.database().addSong("/home/xd/Downloads/Aoi Chou.mp3");
 
     std::atomic<bool> running{true};
 
@@ -33,7 +37,7 @@ int main(){
                     break;
 
                 case 'k':
-                    player.playTrack(Rose::SongID{0});
+                    player.playTrack(Rose::SongID{2});
                     break;
 
                 case '9':

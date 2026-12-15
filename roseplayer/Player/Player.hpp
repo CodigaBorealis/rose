@@ -1,7 +1,6 @@
 #pragma once
 #include "roseplayer/Core/Types.hpp"
 #include "roseplayer/Database/Database.hpp"
-#include "roseplayer/Player/LibraryManager.hpp"
 #include "roseplayer/Player/PlaybackBackend.hpp"
 #include "roseplayer/Player/Decoder.hpp"
 #include <condition_variable>
@@ -11,6 +10,8 @@
 
 namespace Rose{
 
+    class LibraryManager;
+    
     class Player{
 
         public:
@@ -21,10 +22,9 @@ namespace Rose{
         Player(const Player&) = delete;
         Player(Player&&) = delete;
 
-        explicit Player(std::filesystem::path musicFolder)
+        explicit Player(LibraryManager& libraryManager)
             :
-            db(std::move(musicFolder) / "library.sql"),
-            libraryManager(db)
+            libraryManager(libraryManager)
             {
                 worker = std::thread(&Player::workerLoop, this);
             }
@@ -56,11 +56,6 @@ namespace Rose{
         void panRight(float ammount);
         void resetPan();
 
-        Database& database() noexcept{return db;}
-        const Database& database() const noexcept{return db; }
-        LibraryManager& library() noexcept{return libraryManager;}
-        const LibraryManager& library() const noexcept {return libraryManager;}
-
         private:
 
         enum class PlayerCommandType{
@@ -91,8 +86,7 @@ namespace Rose{
 
         void workerLoop();
 
-        Database db;
-        LibraryManager libraryManager;
+        LibraryManager& libraryManager;
         Decoder decoder;
         PlaybackBackend backend;
 

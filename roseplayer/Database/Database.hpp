@@ -18,7 +18,8 @@ namespace Rose{
     struct AlbumID;
     struct ArtworkID;
     struct ArtistID;
-    
+    struct GenreID;
+
     struct ArtistCredit;
     struct PlaylistEntry;
 
@@ -35,7 +36,7 @@ namespace Rose{
     Database(const Database&) = delete;
     Database& operator=(const Database&) = delete;
 
-    SongID addSong(std::filesystem::path filepath);
+    SongID addSong(const std::filesystem::path& filepath);
     bool removeSong(SongID id);
     bool updateSong(const Song& song);
 
@@ -68,6 +69,11 @@ namespace Rose{
     std::vector<Album> getAllAlbums();
     std::vector<Artwork> getAllArtwork();
     
+    std::optional<std::uint64_t> findIDByName(std::string_view name, const char * selectQuery);
+    ArtistID getOrCreateArtist(std::string_view name);
+    GenreID getOrCreateGenre(std::string_view name);
+    AlbumID getOrCreateAlbum(std::string_view title);
+
     private:
 
     struct Impl;

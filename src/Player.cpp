@@ -1,4 +1,5 @@
 #include "roseplayer/Player/Player.hpp"
+#include "roseplayer/Database/LibraryManager.hpp"
 #include <chrono>
 #include <deque>
 #include <filesystem>
@@ -210,7 +211,7 @@ namespace Rose{
 
     void Player::playTrack(SongID id, std::size_t version){
 
-        auto songData = db.getSongData(id);
+        auto songData = libraryManager.getSong(id);
 
         if(!songData) return;
 
