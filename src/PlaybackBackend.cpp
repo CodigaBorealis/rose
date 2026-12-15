@@ -52,6 +52,8 @@ namespace Rose{
             float pitch{1.0f};
             float pan{0.0f};
 
+            std::filesystem::path currentSoundPath{};
+
         };
 
         Impl(){
@@ -85,11 +87,17 @@ namespace Rose{
 
     void PlaybackBackend::playTrack(Decoder& decoder){
 
-        impl->pendingAction = Impl::PendingAction::None;
-        
-        if(impl->soundInitialized) releaseCurrentSound();
+        if(!decoder.isOpen()) throw std::runtime_error("DECODER IS NOT OPEN");
 
-        if(!decoder.isOpen()) throw std::runtime_error("DECODER IS NOT OPEN\n");
+        const auto current = std::filesystem::weakly_canonical(impl->state.currentSoundPath);
+
+        const auto requested = std::filesystem::weakly_canonical(decoder.lastFile());
+
+        if(impl->soundInitialized && impl->state.status == PlaybackStatus::Playing && current == requested) return;
+        
+        impl->pendingAction = Impl::PendingAction::None;
+
+        if(impl->soundInitialized) releaseCurrentSound();
 
         ma_data_source* dataSource = decoder.dataSource();
 
@@ -106,6 +114,7 @@ namespace Rose{
         ma_sound_start(&impl->currentSound);
 
         impl->state.status = PlaybackStatus::Playing;
+        impl->state.currentSoundPath = requested;
 
     }
     
@@ -284,5 +293,4 @@ namespace Rose{
 
         return ma_sound_get_pitch(&impl->currentSound);
     }
-
 }

@@ -297,6 +297,7 @@ namespace Rose{
         FfmpegDataSource dataSource{};
         bool initialized{false};
         AudioSpec audioSpec{};
+        std::filesystem::path file{};
     };
 
     Decoder::Decoder() 
@@ -308,7 +309,7 @@ namespace Rose{
         close(); 
     }
 
-    bool Decoder::open(const std::filesystem::path& filepath){
+    bool Decoder::open(std::filesystem::path filepath){
 
         close();
         
@@ -396,6 +397,8 @@ namespace Rose{
 
         impl->initialized = true;
 
+        impl->file = std::move(filepath);
+
         return true;
     }
 
@@ -438,5 +441,10 @@ namespace Rose{
     ma_data_source* Decoder::dataSource() noexcept{
 
         return impl->initialized ? &impl->dataSource.base : nullptr;
+    }
+
+    const std::filesystem::path& Decoder::lastFile() const{
+
+        return impl->file;
     }
 }

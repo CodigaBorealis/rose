@@ -118,7 +118,7 @@ namespace Rose{
         std::optional<AlbumID> album{};
         std::vector<GenreID> genres{};
         
-        std::chrono::seconds duration{};
+        std::chrono::milliseconds duration{};
         std::optional<std::chrono::year_month_day> releaseDate{};
         
         std::uint32_t trackNumber{};
@@ -186,7 +186,7 @@ namespace Rose{
         std::uint64_t playCount{};
         std::uint64_t skipCount{};
         std::chrono::system_clock::time_point lastPlayed{};
-        std::chrono::seconds totalPlayTime{};
+        std::chrono::milliseconds totalPlayTime{};
     };
 
     enum class PlaybackStatus{

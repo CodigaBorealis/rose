@@ -6,7 +6,6 @@
 #include "roseplayer/Player/Decoder.hpp"
 #include <condition_variable>
 #include <mutex>
-#include <stop_token>
 #include <thread>
 #include <deque>
 
@@ -24,23 +23,27 @@ namespace Rose{
 
         explicit Player(std::filesystem::path musicFolder)
             :
-            database(std::move(musicFolder) / "library.sql"),
-            libraryManager(database),
-            worker([this](std::stop_token stopToken){workerLoop(stopToken);})
+            db(std::move(musicFolder) / "library.sql"),
+            libraryManager(db)
             {
-                
-                
+                worker = std::thread(&Player::workerLoop, this);
             }
 
-        void play(SongID song, std::size_t version = 0);
-        void play(std::filesystem::path file);
+        ~Player(){
 
+            shutdown();
+        }
+
+        void playTrack(SongID id, std::size_t version = 0);
         void pause();
         void resume();
         void stop();
 
-        PlaybackInfo info();
-        void update();
+        void requestShutdown();
+        void join();
+        void shutdown();
+
+        PlaybackInfo info() const;
 
         void increaseVolume(float ammount);
         void decreaseVolume(float ammount);
@@ -52,7 +55,12 @@ namespace Rose{
         void panLeft(float ammount);
         void panRight(float ammount);
         void resetPan();
-        
+
+        Database& database() noexcept{return db;}
+        const Database& database() const noexcept{return db; }
+        LibraryManager& library() noexcept{return libraryManager;}
+        const LibraryManager& library() const noexcept {return libraryManager;}
+
         private:
 
         enum class PlayerCommandType{
@@ -60,28 +68,43 @@ namespace Rose{
             Play,
             Pause,
             Resume,
-            Stop
+            Stop,
+            IncreaseVolume,
+            DecreaseVolume,
+            SetVolume,
+            IncreasePitch,
+            DecreasePitch,
+            SetPitch,
+            PanLeft,
+            PanRight,
+            SetPan
         };
 
         struct PlayerCommand{
 
             PlayerCommandType type;
             std::filesystem::path filepath;
+            float value{0.0f};
         };
 
         void queue(PlayerCommand command);
 
-        void workerLoop(std::stop_token stopToken);
+        void workerLoop();
 
-        Database database;
+        Database db;
         LibraryManager libraryManager;
         Decoder decoder;
         PlaybackBackend backend;
 
         std::mutex mutex;
-        std::condition_variable_any condition;
-        std::deque<PlayerCommand> commands;
+        mutable std::mutex infoMutex;
+        std::mutex lifecycleMutex;
+        std::condition_variable condition;
 
-        std::jthread worker;
+        std::deque<PlayerCommand> commands;
+        bool shuttingDown{false};
+        PlaybackInfo playbackInfo{};
+
+        std::thread worker;
     };
 }

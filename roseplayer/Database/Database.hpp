@@ -27,6 +27,7 @@ namespace Rose{
     public:
 
     explicit Database(std::filesystem::path sqlFile);
+    
     ~Database();
 
     Database(Database&&) noexcept;

@@ -8,7 +8,7 @@
 #include <sqlite3.h>
 #include <stdexcept>
 #include <vector>
-
+#include <iostream>
 namespace Rose{
 
     struct Database::Impl{
@@ -74,7 +74,11 @@ namespace Rose{
 
     SongID Database::addSong(std::filesystem::path filepath){
 
-        if(!std::filesystem::exists(filepath)) throw std::runtime_error("Audio file does not exist");
+        auto normalized = std::filesystem::weakly_canonical(filepath);
+
+        if(!std::filesystem::exists(normalized)) throw std::runtime_error("Audio file does not exist");
+
+        std::error_code ec{};
 
         SQL::Transaction transaction(impl->db.get());
 
@@ -85,7 +89,7 @@ namespace Rose{
         {
             SQL::Statement statement(impl->db.get(), "INSERT INTO Songs (title, date_added) VALUES (?, ?);");
 
-            const std::string title = filepath.stem().string();
+            const std::string title = normalized.stem().string();
 
             statement.bind(1, title);
             statement.bind(2, now);
@@ -100,10 +104,10 @@ namespace Rose{
 
             std::error_code ec{};
 
-            const auto fileSize = std::filesystem::file_size(filepath, ec);
+            const auto fileSize = std::filesystem::file_size(normalized, ec);
 
             statement.bind(1, static_cast<std::int64_t>(id.id));
-            statement.bind(2, filepath.string());
+            statement.bind(2, normalized.string());
             statement.bind(3, static_cast<std::int64_t>(ec ? 0 : fileSize));
 
             statement.execute();
@@ -591,15 +595,28 @@ namespace Rose{
 
             while(statement.step()){
 
-                AudioFile file{};
+                song.id = id;
+                song.title = statement.string(1);
 
-                file.id.id = static_cast<std::uint64_t>(statement.integer(0));
-                file.song = id;
-                file.path = statement.string(1);
-                file.fileSize = static_cast<std::uintmax_t>(statement.integer(2));
+                if(!statement.isNull(2)) song.album = AlbumID{static_cast<std::uint64_t>(statement.integer(2))};
 
-                song.audioFiles.push_back(std::move(file));
+                song.duration = std::chrono::milliseconds{statement.integer(3)};
+
+                song.trackNumber = statement.integer(4);
+                song.discNumber = statement.integer(5);
+
+                if(!statement.isNull(6)) {
+
+                    AudioFile file{};
+
+                    file.song = id;
+                    file.path = statement.string(6);
+                        
+                    song.audioFiles.push_back(std::move(file));
+                }
             }
+
+            if(song.audioFiles.empty()) return std::nullopt;
         }
 
         {
@@ -682,14 +699,65 @@ namespace Rose{
 
     std::vector<PlaylistEntry> Database::getPlaylistEntries(PlaylistID playlist){
 
-        return {};
-        
-    }
+        std::vector<PlaylistEntry> entries{};
+
+            SQL::Statement statement(impl->db.get(), R"SQL(
+                SELECT
+                song_id,
+                position,
+                    date_added
+                FROM PlaylistEntries
+                WHERE playlist_id = ?
+                ORDER BY position ASC;
+            )SQL");
+
+            statement.bind(1, static_cast<std::int64_t>(playlist.id));
+
+            while (statement.step()){
+
+                PlaylistEntry entry{};
+
+                entry.song = SongID{static_cast<std::uint64_t>(statement.integer(0))};
+
+                entry.position = static_cast<std::size_t>(statement.integer(1));
+
+                entry.dateAdded = std::chrono::sys_seconds{std::chrono::seconds{statement.integer(2)}};
+                entries.push_back(std::move(entry));
+            }
+
+            return entries;
+                
+            }
 
     std::vector<Song> Database::getAllSongs(){
 
-        return {};
-        
+        std::vector<SongID> ids{};
+
+        {
+            SQL::Statement statement(impl->db.get(), "SELECT id FROM Songs ORDER BY id;");
+
+            while (statement.step()){
+
+                ids.push_back(SongID{static_cast<std::uint64_t>(statement.integer(0))});
+            }
+        }
+
+        for(auto& song : ids){
+
+            std::cout << "ID: " << song.id << "\n";
+        }
+
+        std::vector<Song> songs{};
+
+        songs.reserve(ids.size());
+
+        for(const auto& id : ids){
+
+            if(auto song = getSongData(id)) songs.push_back(std::move(*song));
+                
+        }
+
+        return songs;        
     }
 
     std::vector<Playlist> Database::getAllPlaylists(){
@@ -711,6 +779,4 @@ namespace Rose{
 
         return result;
     }
-
-
 }

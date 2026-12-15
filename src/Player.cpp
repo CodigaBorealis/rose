@@ -1,31 +1,226 @@
 #include "roseplayer/Player/Player.hpp"
-#include "roseplayer/Core/Types.hpp"
-#include <cstddef>
+#include <chrono>
 #include <deque>
-#include <mutex>
+#include <filesystem>
 
 namespace Rose{
 
-    void Player::play(SongID song, std::size_t version){
+    void Player::requestShutdown(){
 
-        auto songData = database.getSongData(song);
+        {
+            std::lock_guard lock{mutex};
+            
+            shuttingDown = true;
+        }
+
+        condition.notify_all();
+    }
+
+    void Player::join(){
+        
+        std::lock_guard lock{lifecycleMutex};
+
+        if(worker.joinable()) worker.join();
+    }
+
+    void Player::shutdown(){
+
+        requestShutdown();
+        join();
+    }   
+
+    PlaybackInfo Player::info() const{
+
+        std::lock_guard lock{infoMutex};
+
+        return playbackInfo;
+    }
+
+    void Player::queue(PlayerCommand command){
+
+        std::lock_guard lock{mutex};
+
+        if(shuttingDown) return;
+
+        commands.push_back(std::move(command));
+
+        condition.notify_one();
+    }
+
+    void Player::workerLoop(){
+
+        while(true){
+
+            std::deque<PlayerCommand> pendingCommands{};
+
+
+            {
+                std::unique_lock lock{mutex};
+
+                condition.wait_for(lock, std::chrono::milliseconds{10}, [this]{
+
+                        return shuttingDown || !commands.empty();
+                    });
+
+                if(shuttingDown && commands.empty()) break;
+
+                pendingCommands.swap(commands);
+            }
+            
+            for(const auto& command : pendingCommands){
+
+                switch(command.type){
+
+                case PlayerCommandType::Play:
+
+                    if(decoder.open(command.filepath)) backend.playTrack(decoder);
+
+                    break;
+
+                case PlayerCommandType::Pause:
+
+                    backend.pauseCurrent();
+
+                    break;
+
+                case PlayerCommandType::Resume:
+
+                    backend.unpauseCurrent();
+
+                    break;
+
+                case PlayerCommandType::Stop:
+
+                    backend.stopCurrent();
+
+                    break;
+
+                case PlayerCommandType::IncreaseVolume:
+
+                    backend.setVolume(backend.getVolume() + command.value);
+
+                    break;
+
+                case PlayerCommandType::DecreaseVolume:
+
+                    backend.setVolume(backend.getVolume() - command.value);
+
+                    break;
+
+                case PlayerCommandType::SetVolume:
+
+                    backend.setVolume(command.value);
+
+                    break;
+
+                case PlayerCommandType::IncreasePitch:
+
+                    backend.setPitch(backend.getPitch() + command.value);
+
+                    break;
+
+                case PlayerCommandType::DecreasePitch:
+
+                    backend.setPitch(backend.getPitch() - command.value);
+
+                    break;
+
+                case PlayerCommandType::SetPitch:
+
+                    backend.setPitch(command.value);
+
+                    break;
+
+                case PlayerCommandType::PanLeft:
+
+                    backend.setPan(backend.getPan() + command.value);
+
+                    break;
+
+                case PlayerCommandType::PanRight:
+
+                    backend.setPan(backend.getPan() - command.value);
+
+                    break;
+
+                case PlayerCommandType::SetPan:
+
+                    backend.setPan(command.value);
+                    break;
+                }
+            }
+
+            backend.update();
+
+            {
+                std::lock_guard lock{infoMutex};
+
+                playbackInfo = backend.getPlaybackInfo();
+
+            }
+        }
+    }
+
+    void Player::increaseVolume(float ammount){
+
+        queue({PlayerCommandType::IncreaseVolume, {}, ammount});
+    }
+
+    void Player::decreaseVolume(float ammount){
+
+        queue({PlayerCommandType::DecreaseVolume, {}, ammount});
+
+    }
+
+    void Player::increasePitch(float ammount){
+
+        queue({PlayerCommandType::IncreasePitch, {}, ammount});
+
+    }
+
+    void Player::decreasePitch(float ammount){
+
+        queue({PlayerCommandType::DecreasePitch, {}, ammount});
+
+    }
+
+    void Player::resetPitch(){
+
+        queue({PlayerCommandType::SetPitch, {}, 1.0f});
+
+    }
+
+    void Player::panLeft(float ammount){
+
+        queue({PlayerCommandType::PanLeft, {}, ammount});
+
+    }
+
+    void Player::panRight(float ammount){
+
+        queue({PlayerCommandType::PanRight, {}, ammount});
+
+    }
+
+    void Player::resetPan(){
+
+        queue({PlayerCommandType::SetPan, {}, 0.0f});
+
+    }
+
+    void Player::playTrack(SongID id, std::size_t version){
+
+        auto songData = db.getSongData(id);
 
         if(!songData) return;
 
         if(version >= songData->audioFiles.size()) return;
 
-        const auto& audioPath = songData->audioFiles[version].path;
+        const auto& path = songData->audioFiles[version].path;
 
-        if(audioPath.empty() || !std::filesystem::exists(audioPath)) return;
+        if(path.empty() || !std::filesystem::exists(path)) return;
 
-        queue({PlayerCommandType::Play, std::move(audioPath)});
-    }
-
-    void Player::play(std::filesystem::path file){
-
-        if(file.empty() || !std::filesystem::exists(file)) return;
-
-        queue({PlayerCommandType::Play, std::move(file)});
+        queue({PlayerCommandType::Play, path});
     }
 
     void Player::pause(){
@@ -41,118 +236,6 @@ namespace Rose{
     void Player::stop(){
 
         queue({PlayerCommandType::Stop});
-    }
-
-    void Player::queue(PlayerCommand command){
-
-        std::lock_guard lock(mutex);
-
-        commands.push_back(std::move(command));
-    }
-
-    void Player::workerLoop(std::stop_token stopToken){
-
-        while(!stopToken.stop_requested()){
-
-            std::deque<PlayerCommand> pendingCommands{};
-            
-            std::unique_lock lock{mutex};
-
-            condition.wait_for(lock, stopToken, std::chrono::milliseconds(10), [this]{
-
-                return !commands.empty();
-            });
-            
-            if(stopToken.stop_requested()) break;
-
-            pendingCommands.swap(commands);
-
-            for(const auto& command : pendingCommands){
-
-                switch(command.type){
-
-                    case PlayerCommandType::Play: 
-
-                        backend.releaseCurrentSound();
-
-                        if(decoder.open(command.filepath)) backend.playTrack(decoder);
-
-                        break;
-
-                    case PlayerCommandType::Pause: 
-
-                        backend.pauseCurrent();
-                        break;
-
-                    case PlayerCommandType::Resume: 
-
-                        backend.unpauseCurrent();
-                        break;
-
-                    case PlayerCommandType::Stop: 
-
-                        backend.stopCurrent();
-                        break;
-                }                
-            }
-
-            backend.update();
-        }
-    }
-
-    PlaybackInfo Player::info(){
-
-        return backend.getPlaybackInfo();
-    }
-
-    void Player::update(){
-
-        backend.update();
-    }
-
-    
-    void Player::increaseVolume(float ammount){
-
-        backend.setVolume(backend.getVolume() + ammount);
-    }
-
-    void Player::decreaseVolume(float ammount){
-
-        backend.setVolume(backend.getVolume() - ammount);
-
-    }
-    
-    void Player::increasePitch(float ammount){
-
-        backend.setPitch(backend.getPitch() + ammount);
-
-    }
-
-    void Player::decreasePitch(float ammount){
-
-        backend.setPitch(backend.getPitch() - ammount);
-
-    }
-
-    void Player::resetPitch(){
-
-        backend.setPitch(1.0);
-    }
-
-
-    void Player::panLeft(float ammount){
-
-        backend.setPan(backend.getPan() + ammount);
-    }
-
-    void Player::panRight(float ammount){
-
-        backend.setPan(backend.getPan() - ammount);
-    }
-
-    void Player::resetPan(){
-
-        backend.setPan(0);
-    }
+    }  
 
 }

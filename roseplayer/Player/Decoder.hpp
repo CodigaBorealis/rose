@@ -9,11 +9,13 @@ namespace Rose{
 
         public:
 
-        bool open(const std::filesystem::path& file);
+        bool open(std::filesystem::path file);
         bool isOpen() const noexcept;
         void close();
         void* dataSource() noexcept;//should be casted to ma_data_source*
 
+        const std::filesystem::path& lastFile() const;
+        
         Decoder();
 
         ~Decoder();
