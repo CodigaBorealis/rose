@@ -25,6 +25,8 @@ add_executable(Roseplayer
     main.cpp
     src/Database.cpp
     src/PlaybackBackend.cpp
+    src/Decoder.cpp
+    src/Player.cpp
 )
 
 target_link_libraries(Roseplayer

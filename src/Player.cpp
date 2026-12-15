@@ -1,4 +1,5 @@
 #include "roseplayer/Player/Player.hpp"
+#include "roseplayer/Core/Types.hpp"
 #include <cstddef>
 #include <deque>
 #include <mutex>
@@ -20,9 +21,16 @@ namespace Rose{
         queue({PlayerCommandType::Play, std::move(audioPath)});
     }
 
+    void Player::play(std::filesystem::path file){
+
+        if(file.empty() || !std::filesystem::exists(file)) return;
+
+        queue({PlayerCommandType::Play, std::move(file)});
+    }
+
     void Player::pause(){
 
-        queue({PlayerCommandType::Stop});
+        queue({PlayerCommandType::Pause});
     }
 
     void Player::resume(){
@@ -52,9 +60,11 @@ namespace Rose{
 
             condition.wait_for(lock, stopToken, std::chrono::milliseconds(10), [this]{
 
-                        return !commands.empty();
+                return !commands.empty();
             });
             
+            if(stopToken.stop_requested()) break;
+
             pendingCommands.swap(commands);
 
             for(const auto& command : pendingCommands){
@@ -63,7 +73,10 @@ namespace Rose{
 
                     case PlayerCommandType::Play: 
 
-                        backend.playTrack(command.filepath);
+                        backend.releaseCurrentSound();
+
+                        if(decoder.open(command.filepath)) backend.playTrack(decoder);
+
                         break;
 
                     case PlayerCommandType::Pause: 
@@ -77,7 +90,7 @@ namespace Rose{
                         break;
 
                     case PlayerCommandType::Stop: 
-                    
+
                         backend.stopCurrent();
                         break;
                 }                
@@ -85,6 +98,61 @@ namespace Rose{
 
             backend.update();
         }
+    }
+
+    PlaybackInfo Player::info(){
+
+        return backend.getPlaybackInfo();
+    }
+
+    void Player::update(){
+
+        backend.update();
+    }
+
+    
+    void Player::increaseVolume(float ammount){
+
+        backend.setVolume(backend.getVolume() + ammount);
+    }
+
+    void Player::decreaseVolume(float ammount){
+
+        backend.setVolume(backend.getVolume() - ammount);
+
+    }
+    
+    void Player::increasePitch(float ammount){
+
+        backend.setPitch(backend.getPitch() + ammount);
+
+    }
+
+    void Player::decreasePitch(float ammount){
+
+        backend.setPitch(backend.getPitch() - ammount);
+
+    }
+
+    void Player::resetPitch(){
+
+        backend.setPitch(1.0);
+    }
+
+
+    void Player::panLeft(float ammount){
+
+        backend.setPan(backend.getPan() + ammount);
+    }
+
+    void Player::panRight(float ammount){
+
+        backend.setPan(backend.getPan() - ammount);
+    }
+
+    void Player::resetPan(){
+
+        backend.setPan(0);
     }
 
 }

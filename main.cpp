@@ -1,4 +1,4 @@
-#include "roseplayer/Player/PlaybackBackend.hpp"
+#include "roseplayer/Player/Player.hpp"
 #include <iostream>
 #include <thread>
 #include <atomic>
@@ -6,11 +6,11 @@
 
 int main(){
 
-    Rose::PlaybackBackend player{};
+    Rose::Player player{"/home/xd/Downloads"};
 
     std::atomic<bool> running{true};
 
-    player.playTrack("/home/xd/Downloads/bgm.ogg");
+    player.play("/home/xd/Downloads/bgm.ogg");
 
     std::thread inputThread([&] {
 
@@ -22,15 +22,15 @@ int main(){
             switch (command) {
 
                 case 'p':
-                    player.pauseCurrent();
+                    player.pause();
                     break;
 
                 case 'r':
-                    player.unpauseCurrent();
+                    player.resume();
                     break;
 
                 case 's':
-                    player.stopCurrent();
+                    player.stop();
                     break;
 
                 case 'q':
@@ -39,7 +39,13 @@ int main(){
                 
                 case 'k':
 
-                    player.playTrack("/home/xd/Downloads/bgm.ogg");
+                    player.play("/home/xd/Downloads/Aoi Chou.mp3");
+
+                case '9':
+
+                    player.increasePitch(0.1);
+
+                
             }
         }
     });
@@ -48,7 +54,7 @@ int main(){
 
         player.update();
 
-        auto info = player.getPlaybackInfo();
+        auto info = player.info();
 
         std::cout<< "\rPosition: " << info.position.count() / 1000.0 << " / " << info.duration.count() / 1000.0 << " seconds" << std::flush;
 

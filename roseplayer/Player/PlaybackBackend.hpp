@@ -5,32 +5,12 @@
 #include <filesystem>
 
 namespace Rose{
-    
+
+    struct Decoder;
+
     class PlaybackBackend{
 
         public:
-
-        enum class PlaybackStatus{
-
-            Stopped,
-            Stopping,
-            Playing,
-            Pausing,
-            Paused,
-
-        };
-
-        struct PlaybackInfo{
-
-            PlaybackStatus status{PlaybackStatus::Stopped};
-
-            std::chrono::milliseconds position{};
-            std::chrono::milliseconds duration{};
-
-            float volume{1.0f};
-            float pitch{1.0f};
-            float pan{0.0f};
-        };
 
         PlaybackBackend(const PlaybackBackend&) = delete;
         PlaybackBackend& operator=(const PlaybackBackend&) = delete;
@@ -40,7 +20,7 @@ namespace Rose{
         PlaybackBackend();
         ~PlaybackBackend();
 
-        void playTrack(const std::filesystem::path& filepath);
+        void playTrack(Decoder& decoder);
     
         void setVolume(float volume);
         void setPitch(float pitch);
@@ -51,6 +31,12 @@ namespace Rose{
         void stopCurrent();
         void loopCurrent();
         void stopLoopingCurrent();
+
+        void releaseCurrentSound();
+
+        float getVolume() const noexcept;
+        float getPan() const noexcept;
+        float getPitch() const noexcept;
 
         PlaybackInfo getPlaybackInfo() const;
 

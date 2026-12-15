@@ -4,8 +4,10 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <sqlite3.h>
 #include <stdexcept>
+#include <vector>
 
 namespace Rose{
 
@@ -67,6 +69,8 @@ namespace Rose{
         :
         impl(std::make_unique<Impl>(std::move(sqlFile)))
         {}
+
+    Database::~Database() = default;
 
     SongID Database::addSong(std::filesystem::path filepath){
 
@@ -311,7 +315,7 @@ namespace Rose{
 
     bool Database::moveSongInPlaylist(SongID song, PlaylistID playlist, std::size_t newPosition){
 
-        
+        return true;
     }
 
     bool Database::removeSongFromPlaylist(SongID song, PlaylistID playlist){
@@ -643,57 +647,69 @@ namespace Rose{
 
     std::optional<Playlist> Database::getPlaylistData(PlaylistID playlist){
 
-        
+        return {};
     }
 
     std::optional<Album> Database::getAlbum(AlbumID album){
 
-        
+        return {};
+
     }
 
     std::optional<Artwork> Database::getArtwork(ArtworkID artwork){
 
+        return {};
         
     }
 
     std::vector<Song> Database::getSongsByAlbum(AlbumID album){
 
+        return {};
         
     }
 
     std::vector<Song> Database::getSongsByArtist(ArtistID artist){
 
+        return {};
         
     }
 
     std::vector<Album> Database::getAlbumsByArtist(ArtistID artist){
 
+        return {};
         
     }
 
     std::vector<PlaylistEntry> Database::getPlaylistEntries(PlaylistID playlist){
 
+        return {};
         
     }
 
     std::vector<Song> Database::getAllSongs(){
 
+        return {};
         
     }
 
     std::vector<Playlist> Database::getAllPlaylists(){
 
+        return {};
         
     }
 
     std::vector<Album> Database::getAllAlbums(){
 
-        
+        std::vector<Album> result{};
+
+        return result;
     }
 
     std::vector<Artwork> Database::getAllArtwork(){
 
-        
+        std::vector<Artwork> result{};
+
+        return result;
     }
 
 

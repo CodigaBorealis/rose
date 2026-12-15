@@ -188,4 +188,26 @@ namespace Rose{
         std::chrono::system_clock::time_point lastPlayed{};
         std::chrono::seconds totalPlayTime{};
     };
+
+    enum class PlaybackStatus{
+
+        Stopped,
+        Stopping,
+        Playing,
+        Pausing,
+        Paused,
+
+    };
+
+    struct PlaybackInfo{
+
+        PlaybackStatus status{PlaybackStatus::Stopped};
+
+        std::chrono::milliseconds position{};
+        std::chrono::milliseconds duration{};
+
+        float volume{1.0f};
+        float pitch{1.0f};
+        float pan{0.0f};
+    };
 }       

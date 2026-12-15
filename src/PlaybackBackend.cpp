@@ -1,4 +1,5 @@
 #include "roseplayer/Player/PlaybackBackend.hpp"
+#include "roseplayer/Player/Decoder.hpp"
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
@@ -61,6 +62,7 @@ namespace Rose{
         ~Impl(){
 
             if(soundInitialized) ma_sound_uninit(&currentSound);
+
             ma_engine_uninit(&engine);
         }
 
@@ -81,20 +83,22 @@ namespace Rose{
 
     PlaybackBackend::~PlaybackBackend() = default;
 
-    void PlaybackBackend::playTrack(const std::filesystem::path& filepath){
+    void PlaybackBackend::playTrack(Decoder& decoder){
 
         impl->pendingAction = Impl::PendingAction::None;
         
-        if(impl->soundInitialized){
+        if(impl->soundInitialized) releaseCurrentSound();
 
-            ma_sound_uninit(&impl->currentSound);
-            impl->soundInitialized = false;
-        }
+        if(!decoder.isOpen()) throw std::runtime_error("DECODER IS NOT OPEN\n");
 
-        ma_result result = ma_sound_init_from_file(&impl->engine, filepath.c_str(), 0, nullptr, nullptr, &impl->currentSound);
+        ma_data_source* dataSource = decoder.dataSource();
 
-        if(result != MA_SUCCESS) throw std::runtime_error("FAILED TO INITIALIZE AUDIO: " + std::string{ma_result_description(result)});
-        
+        if(!dataSource) throw std::runtime_error("DECODER DATA SOURCE IS NULL");
+
+        ma_result result = ma_sound_init_from_data_source(&impl->engine, dataSource, 0, nullptr, &impl->currentSound);
+
+        if(result != MA_SUCCESS) throw std::runtime_error("FAILED TO INITIALIZE AUDIO FROM DATA SOURCE: " + std::string{ma_result_description(result)});
+
         impl->soundInitialized = true;
 
         ma_sound_set_fade_in_milliseconds(&impl->currentSound, 0.0f, impl->state.volume, 300);
@@ -151,11 +155,11 @@ namespace Rose{
 
         impl->pendingAction = Impl::PendingAction::None;
 
-        ma_sound_set_fade_in_milliseconds(&impl->currentSound, 0.0f, impl->state.volume, 300);
+        ma_sound_set_fade_in_milliseconds(&impl->currentSound, -1.0f, impl->state.volume, 300);
 
         ma_sound_start(&impl->currentSound);
 
-        impl->state.status = PlaybackStatus::Pausing;
+        impl->state.status = PlaybackStatus::Playing;
     }
 
     void PlaybackBackend::stopCurrent(){
@@ -170,7 +174,7 @@ namespace Rose{
 
         impl->actionDeadline = std::chrono::steady_clock::now() + fadeDuration;
 
-        impl->state.status = PlaybackStatus::Stopped;
+        impl->state.status = PlaybackStatus::Stopping;
 
     }
 
@@ -193,7 +197,7 @@ namespace Rose{
 
     }
 
-    PlaybackBackend::PlaybackInfo PlaybackBackend::getPlaybackInfo() const{
+    PlaybackInfo PlaybackBackend::getPlaybackInfo() const{
 
         float positionSeconds{0.0f};
         float durationSeconds{0.0f};
@@ -226,7 +230,7 @@ namespace Rose{
         switch(impl->pendingAction){
 
             case Impl::PendingAction::Pause:
-
+                
                 ma_sound_stop(&impl->currentSound);
 
                 impl->state.status = PlaybackStatus::Paused;
@@ -250,4 +254,35 @@ namespace Rose{
 
         impl->pendingAction = Impl::PendingAction::None;
     }
+
+    void PlaybackBackend::releaseCurrentSound(){
+
+        if(!impl->soundInitialized) return;
+
+        ma_sound_uninit(&impl->currentSound);
+
+        impl->soundInitialized = false;
+    }
+
+    float PlaybackBackend::getVolume() const noexcept{
+
+        if(!impl->soundInitialized) return 0;
+
+        return ma_sound_get_volume(&impl->currentSound);
+    }
+
+    float PlaybackBackend::getPan() const noexcept{
+
+        if(!impl->soundInitialized) return 0;
+
+        return ma_sound_get_pan(&impl->currentSound);
+    }
+
+    float PlaybackBackend::getPitch() const noexcept{
+
+        if(!impl->soundInitialized) return 0;
+
+        return ma_sound_get_pitch(&impl->currentSound);
+    }
+
 }
