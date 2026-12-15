@@ -585,20 +585,17 @@ namespace Rose{
 
             statement.bind(1, static_cast<std::int64_t>(id.id));
 
-                if(!statement.step()) return std::nullopt;
+            while(statement.step()){
 
-                song.id.id = statement.integer(0);
-                song.title = statement.string(1);
+                AudioFile file{};
 
-                if(!statement.isNull(2)) song.album = AlbumID{static_cast<std::uint64_t>(statement.integer(2))};
+                file.id.id = static_cast<std::uint64_t>(statement.integer(0));
+                file.song = id;
+                file.path = statement.string(1);
+                file.fileSize = static_cast<std::uintmax_t>(statement.integer(2));
 
-                song.duration = std::chrono::seconds{statement.integer(3)};
-
-                song.trackNumber = static_cast<std::uint32_t>(statement.integer(4));
-
-                song.discNumber = static_cast<std::uint32_t>(statement.integer(5));
-
-                //if(!statement.isNull(6)) song.audioPath = statement.string(6);
+                song.audioFiles.push_back(std::move(file));
+            }
         }
 
         {

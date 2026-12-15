@@ -204,6 +204,7 @@ CMakeFiles/Roseplayer.dir/src/PlaybackBackend.cpp.o: \
  /usr/include/c++/16/pstl/execution_defs.h /usr/include/c++/16/algorithm \
  /usr/include/c++/16/bits/ranges_algo.h \
  /usr/include/c++/16/pstl/glue_algorithm_defs.h \
+ /home/xd/Projects/roseplayer/src/vorbis.c \
  /usr/include/miniaudio/miniaudio.h /usr/include/assert.h \
  /usr/lib/gcc/x86_64-pc-linux-gnu/16/include/limits.h \
  /usr/lib/gcc/x86_64-pc-linux-gnu/16/include/syslimits.h \

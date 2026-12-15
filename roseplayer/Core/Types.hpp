@@ -113,14 +113,20 @@ namespace Rose{
 
         SongID id{};
         std::string title{};
+
         std::vector<ArtistCredit> artists{};
         std::optional<AlbumID> album{};
         std::vector<GenreID> genres{};
+        
         std::chrono::seconds duration{};
         std::optional<std::chrono::year_month_day> releaseDate{};
+        
         std::uint32_t trackNumber{};
         std::uint32_t discNumber{};
+
         std::chrono::system_clock::time_point dateAdded{};
+
+        std::vector<AudioFile> audioFiles{};
     };
     
     struct Album{

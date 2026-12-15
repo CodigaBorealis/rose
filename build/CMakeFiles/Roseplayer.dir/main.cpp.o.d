@@ -200,4 +200,9 @@ CMakeFiles/Roseplayer.dir/main.cpp.o: \
  /usr/include/c++/16/bits/ranges_uninitialized.h \
  /usr/include/c++/16/bits/out_ptr.h \
  /usr/include/c++/16/pstl/glue_memory_defs.h \
- /usr/include/c++/16/pstl/execution_defs.h
+ /usr/include/c++/16/pstl/execution_defs.h /usr/include/c++/16/iostream \
+ /usr/include/c++/16/thread /usr/include/c++/16/stop_token \
+ /usr/include/c++/16/atomic /usr/include/c++/16/bits/std_thread.h \
+ /usr/include/c++/16/semaphore /usr/include/c++/16/bits/semaphore_base.h \
+ /usr/include/c++/16/bits/atomic_timed_wait.h \
+ /usr/include/c++/16/bits/this_thread_sleep.h /usr/include/sys/time.h

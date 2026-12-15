@@ -13,8 +13,11 @@ namespace Rose{
         enum class PlaybackStatus{
 
             Stopped,
+            Stopping,
             Playing,
-            Paused
+            Pausing,
+            Paused,
+
         };
 
         struct PlaybackInfo{
@@ -37,7 +40,7 @@ namespace Rose{
         PlaybackBackend();
         ~PlaybackBackend();
 
-        bool playTrack(const std::filesystem::path& filepath);
+        void playTrack(const std::filesystem::path& filepath);
     
         void setVolume(float volume);
         void setPitch(float pitch);
@@ -51,7 +54,7 @@ namespace Rose{
 
         PlaybackInfo getPlaybackInfo() const;
 
-        //void update();
+        void update();
 
         private:
 

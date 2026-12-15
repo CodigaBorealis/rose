@@ -4,6 +4,9 @@
 #include <stdexcept>
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio/miniaudio.h>
+
+//current implementation depends on vorbis.c
+//that should be swapped to ffmpeg on the next commit 
 namespace Rose{
 
     struct PlaybackBackend::Impl{
@@ -21,6 +24,13 @@ namespace Rose{
             Sequential,
             Shuffle
 
+        };
+
+        enum class PendingAction{
+
+            None,
+            Pause,
+            Stop,
         };
 
         struct PlaybackQueue{
@@ -58,6 +68,8 @@ namespace Rose{
         ma_sound currentSound{};
         PlaybackQueue queue{};
         PlaybackState state{};
+        PendingAction pendingAction{PendingAction::None};
+        std::chrono::steady_clock::time_point actionDeadline{};
         bool soundInitialized{false};
 
     };
@@ -69,21 +81,28 @@ namespace Rose{
 
     PlaybackBackend::~PlaybackBackend() = default;
 
-    bool PlaybackBackend::playTrack(const std::filesystem::path& filepath){
+    void PlaybackBackend::playTrack(const std::filesystem::path& filepath){
 
+        impl->pendingAction = Impl::PendingAction::None;
+        
         if(impl->soundInitialized){
 
             ma_sound_uninit(&impl->currentSound);
             impl->soundInitialized = false;
         }
 
-        if(ma_sound_init_from_file(&impl->engine, filepath.c_str(), 0, nullptr, nullptr, &impl->currentSound) != ma_result::MA_SUCCESS) return false;
+        ma_result result = ma_sound_init_from_file(&impl->engine, filepath.c_str(), 0, nullptr, nullptr, &impl->currentSound);
 
+        if(result != MA_SUCCESS) throw std::runtime_error("FAILED TO INITIALIZE AUDIO: " + std::string{ma_result_description(result)});
+        
         impl->soundInitialized = true;
 
-        //ma_sound_set_fade_in_milliseconds(&impl->currentSound, 0.0f, impl->state.volume, 300);
+        ma_sound_set_fade_in_milliseconds(&impl->currentSound, 0.0f, impl->state.volume, 300);
 
-        return ma_sound_start(&impl->currentSound) == ma_result::MA_SUCCESS;
+        ma_sound_start(&impl->currentSound);
+
+        impl->state.status = PlaybackStatus::Playing;
+
     }
     
     void PlaybackBackend::setVolume(float volume){
@@ -114,36 +133,63 @@ namespace Rose{
 
         if(!impl->soundInitialized) return;
 
-        //ma_sound_set_fade_in_milliseconds(&impl->currentSound, -1.0f, 0.0f, 1000);
+        constexpr auto fadeDuration = std::chrono::milliseconds{300};
+
+        ma_sound_set_fade_in_milliseconds(&impl->currentSound, -1.0f, 0.0f, static_cast<ma_uint64>(fadeDuration.count()));
         
-        ma_sound_stop(&impl->currentSound);
+        impl->pendingAction = Impl::PendingAction::Pause;
+
+        impl->actionDeadline = std::chrono::steady_clock::now() + fadeDuration;
+
+        impl->state.status = PlaybackStatus::Stopping;
+
     }
 
     void PlaybackBackend::unpauseCurrent(){
 
         if(!impl->soundInitialized) return;
-        //ma_sound_set_fade_in_milliseconds(&impl->currentSound, 0.0f, impl->state.volume, 300);
+
+        impl->pendingAction = Impl::PendingAction::None;
+
+        ma_sound_set_fade_in_milliseconds(&impl->currentSound, 0.0f, impl->state.volume, 300);
 
         ma_sound_start(&impl->currentSound);
+
+        impl->state.status = PlaybackStatus::Pausing;
     }
 
     void PlaybackBackend::stopCurrent(){
 
         if(!impl->soundInitialized) return;
 
-        //ma_sound_set_fade_in_milliseconds(&impl->currentSound, -1.0f, 0.0f, 1000);
+        constexpr auto fadeDuration = std::chrono::milliseconds{300};
 
-        ma_sound_seek_to_pcm_frame(&impl->currentSound, 0);
+        ma_sound_set_fade_in_milliseconds(&impl->currentSound, -1.0f, 0.0f, static_cast<ma_uint64>(fadeDuration.count()));
+
+        impl->pendingAction = Impl::PendingAction::Stop;
+
+        impl->actionDeadline = std::chrono::steady_clock::now() + fadeDuration;
+
+        impl->state.status = PlaybackStatus::Stopped;
+
     }
 
     void PlaybackBackend::loopCurrent(){
 
+        if(!impl->soundInitialized) return;
+
         ma_sound_set_looping(&impl->currentSound, MA_TRUE);
+        
+        impl->state.repeatMode = Impl::RepeatMode::One;
+
     }
 
     void PlaybackBackend::stopLoopingCurrent(){
 
+        if(!impl->soundInitialized) return;
+
         ma_sound_set_looping(&impl->currentSound, MA_FALSE);
+        impl->state.repeatMode = Impl::RepeatMode::None;
 
     }
 
@@ -163,10 +209,45 @@ namespace Rose{
             .status = impl->state.status,
             .position = std::chrono::milliseconds(static_cast<std::int64_t>(positionSeconds * 1000.0)),
             .duration = std::chrono::milliseconds(static_cast<std::int64_t>(durationSeconds * 1000.0)),
-            .volume = ma_sound_get_volume(&impl->currentSound),
-            .pitch = ma_sound_get_pitch(&impl->currentSound),
-            .pan = ma_sound_get_pan(&impl->currentSound)
+            .volume = impl->state.volume,
+            .pitch = impl->state.pitch,
+            .pan = impl->state.pan
         };
     }
 
+    void PlaybackBackend::update(){
+
+        if(!impl->soundInitialized) return;
+
+        if(impl->pendingAction == Impl::PendingAction::None) return;
+
+        if(std::chrono::steady_clock::now() < impl->actionDeadline) return;
+
+        switch(impl->pendingAction){
+
+            case Impl::PendingAction::Pause:
+
+                ma_sound_stop(&impl->currentSound);
+
+                impl->state.status = PlaybackStatus::Paused;
+
+                break;
+
+            case Impl::PendingAction::Stop:
+
+                ma_sound_stop(&impl->currentSound);
+
+                ma_sound_seek_to_pcm_frame(&impl->currentSound, 0);
+
+                impl->state.status = PlaybackStatus::Stopped;
+
+                break;
+
+            default:
+
+                break;
+        }
+
+        impl->pendingAction = Impl::PendingAction::None;
+    }
 }
