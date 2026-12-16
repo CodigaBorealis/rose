@@ -3,6 +3,7 @@
 #include "roseplayer/Player/Player.hpp"
 #include "roseplayer/Database/LibraryManager.hpp"
 #include "roseplayer/UI/PlayerControls.hpp"
+#include <cstddef>
 #include <ftxui/component/app.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
@@ -12,11 +13,16 @@
 #include <chrono>
 #include <format>
 #include <ftxui/dom/node.hpp>
+#include <iterator>
 #include <memory>
 #include <thread>
 #include <unordered_map>
 #include <vector>
 #include <functional>
+#include <array>
+#include <numeric>
+#include <algorithm>
+#include <cctype>
 
 namespace Rose{
 
@@ -68,8 +74,9 @@ namespace Rose{
         std::jthread uiThread;
         std::jthread refreshThread;
 
-        std::vector<Song> songs;
-        std::vector<std::string> songLabels;
+        std::vector<Song> songs{};
+        std::vector<std::size_t> displayOrder{};
+        std::vector<std::string> songLabels{};
         int selectedSong = 0;
         mutable std::mutex libraryMutex;
         std::string lastPlayedTrack{"Nothing is playing"};
@@ -83,6 +90,9 @@ namespace Rose{
         ftxui::Component albumsScreen;
         ftxui::Component settingsScreen;
 
+        std::string searchQuery;
+        bool searching = false;
+
         void initializeCommands();
         bool handleEvent(ftxui::Event event);
 
@@ -90,7 +100,8 @@ namespace Rose{
         void requestStop();
         
         void reloadSongs();
-
+        void sortSongsAlphabetically();
+        void filterSongs();
         void notifyAppClose();;
 
         ftxui::Component renderSongsScreen();
@@ -98,15 +109,132 @@ namespace Rose{
         ftxui::Component renderAlbumsScreen();
         ftxui::Component renderSettingsScreen();
 
-        ftxui::Component getCurrentScreen();
+        ftxui::Element buildTabBar() const;
 
         int selectedTab = 0;
+        int activeComponent = 1;
         ftxui::Component tabs;
     };
 
+    void PlayerUI::Impl::filterSongs(){
+
+        std::lock_guard lock{libraryMutex};
+
+        displayOrder.clear();
+
+        auto normalize = [](std::string_view string){
+
+            std::string result{};
+            result.reserve(string.size());
+
+            for(unsigned char c : string){
+
+                result.push_back(static_cast<char>(std::tolower(c)));
+            }
+
+            return result;
+        };
+
+        const auto query = normalize(searchQuery);
+
+        for(std::size_t x = 0; x < songs.size(); x ++){
+
+            const auto title = normalize(songs[x].title);
+
+            if(title.find(query) != std::string::npos) displayOrder.push_back(x);
+        }
+
+        songLabels.clear();
+        songLabels.reserve(displayOrder.size());
+
+        for(const auto index : displayOrder){
+
+            songLabels.push_back(songs[index].title);
+        }
+
+        selectedSong = 0;
+
+        if(running.load()) screen.PostEvent(ftxui::Event::Custom);
+    }
+
+    void PlayerUI::Impl::sortSongsAlphabetically(){
+
+        std::lock_guard lock{libraryMutex};
+
+        if(songs.empty() || displayOrder.empty()) return;
+
+        const auto selectedID = songs[displayOrder[selectedSong]].id;
+
+        std::sort(displayOrder.begin(), displayOrder.end(), [this](std::size_t a, std::size_t b){
+
+            return songs[a].title < songs[b].title;
+        });
+
+        songLabels.clear();
+        songLabels.reserve(displayOrder.size());
+
+        for(const auto index : displayOrder){
+
+            songLabels.push_back(songs[index].title);
+        }
+
+        const auto it = std::find_if(displayOrder.begin(), displayOrder.end(),[&](std::size_t index){
+
+            return songs[index].id == selectedID;
+        });
+
+        if(it != displayOrder.end()) selectedSong = static_cast<int>(std::distance(displayOrder.begin(), it));
+
+        if(running.load()) screen.PostEvent(ftxui::Event::Custom);
+    }
+
+    ftxui::Element PlayerUI::Impl::buildTabBar() const{
+
+        static constexpr std::array<std::string_view, 4> tabs{"Songs", "Playlists", "Albums", "Settings"};
+
+        ftxui::Elements tabItems;
+
+        tabItems.reserve(tabs.size() * 2);
+
+        for(std::size_t x = 0; x < tabs.size(); ++x){
+            
+            auto label = ftxui::text(std::string(tabs[x]));
+
+            if(x == selectedTab){
+
+                label = label | ftxui::bold | ftxui::inverted;
+
+            }else{
+
+                label = label | ftxui::dim;
+            }
+
+            tabItems.push_back(std::move(label));
+
+            if(x + 1 < tabs.size())  tabItems.push_back(ftxui::text("  |  "));
+        
+        }
+
+        return ftxui::hbox(std::move(tabItems)) | ftxui::border;
+    };
+
+
     void PlayerUI::Impl::runUILoop(){
 
-        auto component = ftxui::CatchEvent(tabs, [this](ftxui::Event event){
+        auto outerContainer = ftxui::Container::Vertical({tabs});
+
+        auto root = ftxui::Renderer(outerContainer, [this]{
+
+            return ftxui::vbox({
+                
+                buildTabBar(),
+                tabs->Render() | ftxui::flex,
+                
+            })| ftxui::flex;
+        
+        });
+
+        auto component = ftxui::CatchEvent(root, [this](ftxui::Event event){
 
             if(event == ftxui::Event::Tab) {
 
@@ -154,35 +282,25 @@ namespace Rose{
 
         auto fetched = library.getAllSongs();
 
-        std::vector<std::string> labels{};
-
-        labels.reserve(fetched.size());
-
-        for(const auto& song : fetched){
-
-            std::string artistPart{};
-
-            if(!song.artists.empty()) artistPart = " - Artist";
-
-            labels.push_back(song.title + artistPart);
-        }
-
         {
             std::lock_guard lock{libraryMutex};
 
             songs = std::move(fetched);
 
-            songLabels = std::move(labels);
+            displayOrder.resize(songs.size());
 
-            if(songs.empty()){
+            std::iota(displayOrder.begin(), displayOrder.end(), 0);
 
-                selectedSong = 0;
+            songLabels.clear();
+            songLabels.reserve(displayOrder.size());
 
-            }else if(selectedSong >= static_cast<std::size_t>(songs.size())){
+            for(const auto index: displayOrder){
 
-                selectedSong = static_cast<int>(songs.size() - 1);
+                songLabels.push_back(songs[index].title);
             }
-        }   
+
+            selectedSong = 0;
+        }
 
         if(running.load()) screen.PostEvent(ftxui::Event::Custom);
     }
@@ -307,49 +425,57 @@ namespace Rose{
             {Controls::Application::Quit, [this]{
 
                 requestStop();
-            }}
+            }},
+            {Controls::Audio::Mute, [this]{
+
+                player.decreaseVolume(1000);
+            }},    
+            {Controls::Application::Sort, [this]{
+
+                sortSongsAlphabetically();
+            }},
         };
-    }
-
-    ftxui::Component PlayerUI::Impl::getCurrentScreen(){
-
-        switch (currentView){
-
-            case View::Songs: return songsScreen;
-            case View::Playlists: return playlistsScreen;
-            case View::Albums: return albumsScreen;
-            case View::Settings: return settingsScreen;
-        }
-
-        return nullptr;
     }
 
     ftxui::Component PlayerUI::Impl::renderSongsScreen(){
 
         auto menuOption = ftxui::MenuOption::Vertical();
-
+        
         menuOption.on_enter = [this]{
 
             std::lock_guard lock{libraryMutex};
 
-            if(!songs.empty() && selectedSong >= 0 && selectedSong < static_cast<int>(songs.size())){
+            if(selectedSong >= 0 && selectedSong < static_cast<int>(displayOrder.size())){
 
-                    lastPlayedTrack = songs[selectedSong].title;
-                    playbackState = "Now playing";
+                const auto& selected = songs[displayOrder[selectedSong]];
+                
+                lastPlayedTrack = selected.title;
 
-                    player.playTrack(songs[selectedSong].id);
-                }
-            };
+                playbackState = "Now Playing";
+
+                player.playTrack(selected.id);
+            }
+        };
+
+        auto inputOption = ftxui::InputOption::Default();
+
+        inputOption.on_change = [this]{
+
+            filterSongs();
+        };
+        
+        auto searchInput = ftxui::Input(&searchQuery, "Search songs...", inputOption);
 
             auto menu = ftxui::Menu(&songLabels, &selectedSong, menuOption);
 
-            auto container = ftxui::Container::Vertical({
+            auto container = ftxui::Container::Tab({
+                searchInput,
                 menu
-            });
+            }, &activeComponent);
 
             constexpr auto seekStep = std::chrono::milliseconds{5000};
 
-            auto screenComponent = ftxui::Renderer(container, [this, menu]{
+            auto screenComponent = ftxui::Renderer(container, [this, menu, searchInput]{
 
                 auto info = player.info();
 
@@ -372,20 +498,21 @@ namespace Rose{
 
                     ftxui::text(std::format("Library ({} tracks)", songs.size())) | ftxui::bold,
                     ftxui::separator(),
+                    searchInput->Render(),
+                    ftxui::separator(),
                     songs.empty() ? ftxui::text("No songs found.") | ftxui::dim : menu->Render()
                         | ftxui::vscroll_indicator
                         | ftxui::frame
                         | ftxui::flex,}) | ftxui::border | ftxui::flex;
 
+                auto controlsPanel = ftxui::hbox({
+
+                    ftxui::text("[p] Pause  [r] Resume  [s] Stop [-/=] Pitch  [[/]] Pan [,/.] Volume [m] Mute [l] Reload library [space] sort [f] find [q] Quit")
+
+                }) | ftxui::border | ftxui::flex;;
+                
                 auto playbackPanel = ftxui::vbox({
 
-                    ftxui::text(lastPlayedTrack),
-                    ftxui::text(playbackState) | ftxui::dim,
-                    ftxui::separator(),
-                    ftxui::text("Playback Progress") | ftxui::bold,
-                    ftxui::text(std::format("{} / {}",formatTime(posSec),formatTime(durSec))),
-                    ftxui::gauge(ratio),
-                    ftxui::separator(),
                     ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
                     ftxui::gauge(volume),
                     ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
@@ -393,17 +520,49 @@ namespace Rose{
                     ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
                     ftxui::gauge(panRatio),
                     ftxui::separator(),
-                    ftxui::text("Controls") | ftxui::bold,
-                    ftxui::text("[p] Pause  [r] Resume  [s] Stop [-/=] Pitch  [[/]] Pan [,/.] Volume [m] Mute [l] Reload library [q] Quit"),}) | ftxui::border | ftxui::flex;
+                    ftxui::text(lastPlayedTrack) | ftxui::bold,
+                    ftxui::separator(),
+                    ftxui::text(std::format("{} / {}",formatTime(posSec),formatTime(durSec))),
+                    ftxui::gauge(ratio),
+                    ftxui::text(playbackState) | ftxui::dim,
+                    ftxui::separator(),
+            
+                    }) | ftxui::border | ftxui::flex;
 
-                return ftxui::hbox({
+                    return ftxui::vbox({
 
-                    libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
-                    playbackPanel | ftxui::flex,}) | ftxui::flex;
+                        ftxui::hbox({
+                            libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
+                            playbackPanel | ftxui::flex,}) | ftxui::flex, controlsPanel | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3),
+                    }) | ftxui::flex;
         });
 
-        return ftxui::CatchEvent(screenComponent, [this, seekStep](ftxui::Event event){
+        return ftxui::CatchEvent(screenComponent, [this, seekStep, searchInput, menu](ftxui::Event event){
+
+            if(event == ftxui::Event::Tab) return true;
             
+            if(event == ftxui::Event::Escape && searching){
+
+                    searching = false;
+                    activeComponent = 1;
+
+                    menu->TakeFocus();
+
+                    return true;
+                }
+
+            if(event == ftxui::Event::Character('f') && !searching){
+
+                    searching = true;
+                    activeComponent = 0;
+
+                    searchInput->TakeFocus();
+
+                    return true;
+                }
+
+            if(searching) return false;
+
             //Support for special depends on the terminal, this should work on most modern terminal emulators
             //shift + left
             if(event == ftxui::Event::Special("\x1B[1;2D")){
@@ -512,6 +671,8 @@ namespace Rose{
     }
 
     bool PlayerUI::Impl::handleEvent(ftxui::Event event){
+
+        if(searching) return false;
 
         if(event.is_character()){
 

@@ -24,6 +24,8 @@ namespace Rose::Controls{
 
         constexpr char Reload = 'l';
         constexpr char Quit = 'q';
+        constexpr char Sort = ' ';
+
     }
 
 }
