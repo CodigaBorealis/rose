@@ -2,6 +2,7 @@
 #include "roseplayer/Core/Types.hpp"
 #include "roseplayer/Database/Database.hpp"
 #include <filesystem>
+#include <shared_mutex>
 #include <vector>
 #include <optional>
 #include <string_view>
@@ -20,7 +21,7 @@ namespace Rose{
             database(std::move(librarySql))
             {}
 
-        void scanUserLibrary(const std::filesystem::path& includeFile);
+        bool scanUserLibrary(const std::filesystem::path& includeFile, std::size_t* addedCount, std::string* outError);
         
         SongID addSong(const std::filesystem::path& filepath);
         void removeSong(SongID id);
@@ -43,6 +44,7 @@ namespace Rose{
         
         private:
 
+        mutable std::shared_mutex mutex{};
         Database database;
     };
 }

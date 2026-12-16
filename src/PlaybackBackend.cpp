@@ -300,4 +300,11 @@ namespace Rose{
 
         return ma_sound_get_pitch(&impl->currentSound);
     }
+
+    void PlaybackBackend::seek(float position){
+
+        if(!impl->soundInitialized) return;
+
+        ma_sound_seek_to_second(&impl->currentSound, position);
+    }
 }

@@ -3,6 +3,7 @@
 #include "roseplayer/Player/Player.hpp"
 #include "roseplayer/Database/LibraryManager.hpp"
 #include "roseplayer/UI/PlayerControls.hpp"
+#include <ftxui/component/app.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/screen_interactive.hpp>
@@ -10,6 +11,8 @@
 #include <atomic>
 #include <chrono>
 #include <format>
+#include <ftxui/dom/node.hpp>
+#include <memory>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -18,7 +21,7 @@
 namespace Rose{
 
     namespace{
-
+        
         std::string formatTime(double totalSeconds){
 
             const auto total = static_cast<std::int64_t>(totalSeconds);
@@ -45,8 +48,16 @@ namespace Rose{
 
         ~Impl() = default;
 
-        using Command = std::function<void()>;
+        enum class View{
 
+            Songs,
+            Playlists,
+            Albums,
+            Settings
+        };
+
+        using Command = std::function<void()>;
+        
         Player& player;
         LibraryManager& library;
         std::move_only_function<void()> onClose;
@@ -65,6 +76,12 @@ namespace Rose{
         std::string playbackState{"Stopped"};
 
         std::unordered_map<char, Command> commands{};
+        View currentView = View::Songs;
+
+        ftxui::Component songsScreen;
+        ftxui::Component playlistsScreen;
+        ftxui::Component albumsScreen;
+        ftxui::Component settingsScreen;
 
         void initializeCommands();
         bool handleEvent(ftxui::Event event);
@@ -75,101 +92,32 @@ namespace Rose{
         void reloadSongs();
 
         void notifyAppClose();;
+
+        ftxui::Component renderSongsScreen();
+        ftxui::Component renderPlaylistsScreen();
+        ftxui::Component renderAlbumsScreen();
+        ftxui::Component renderSettingsScreen();
+
+        ftxui::Component getCurrentScreen();
+
+        int selectedTab = 0;
+        ftxui::Component tabs;
     };
 
     void PlayerUI::Impl::runUILoop(){
 
-        reloadSongs();
+        auto component = ftxui::CatchEvent(tabs, [this](ftxui::Event event){
 
-        auto menuOption = ftxui::MenuOption::Vertical();
+            if(event == ftxui::Event::Tab) {
 
-        menuOption.on_enter = [this]{
+                selectedTab = (selectedTab + 1) % 4;
 
-            std::lock_guard lock{libraryMutex};
-
-            if(!songs.empty() && selectedSong >= 0 && selectedSong < songs.size()){
-
-                lastPlayedTrack = songs[selectedSong].title;
-                playbackState = "Now playing";
-                
-                player.playTrack(songs[selectedSong].id);
+                return true;
             }
-        };
-
-        auto menu = ftxui::Menu(&songLabels, &selectedSong, menuOption);
-
-         auto rootContainer = ftxui::Container::Vertical({
-
-            menu,
-        });
-
-        auto renderer = ftxui::Renderer(rootContainer, [this, menu]{
-
-            auto info = player.info();
-
-            const float volume = info.volume;
-            const float pitch = info.pitch;
-            const float pan = info.pan;
-
-            const float volumeRatio = volume;
-            const float pitchRatio = std::clamp((pitch - 0.1f) / 1.9f, 0.0f, 1.0f);
-            const float panRatio = (pan + 1.0f) / 2.0f;
-
-            const double posSec = info.position.count() / 1000.0;
-            const double durSec = info.duration.count() / 1000.0;
-            
-            const float ratio = (durSec > 0.0) ? static_cast<float>(std::clamp(posSec / durSec, 0.0, 1.0)): 0.0f;
-
-            std::lock_guard lock{libraryMutex};
-
-            auto libraryPanel = ftxui::vbox({
-
-                ftxui::text(std::format("Library ({} tracks)", songs.size())) | ftxui::bold,
-                ftxui::separator(),
-
-                songs.empty() ? ftxui::text("No songs found.") | ftxui::dim: menu->Render()
-                    | ftxui::vscroll_indicator
-                    | ftxui::frame
-                    | ftxui::flex,}) | ftxui::border | ftxui::flex;
-
-            auto playbackPanel = ftxui::vbox({
-
-                ftxui::text(lastPlayedTrack),
-                ftxui::text(playbackState) | ftxui::dim,
-                ftxui::separator(),
-                ftxui::text("Playback Progress") | ftxui::bold,
-                ftxui::text(std::format("{} / {}", formatTime(posSec), formatTime(durSec))),
-                ftxui::gauge(ratio),
-                ftxui::separator(),
-                ftxui::text("Playback Controls") | ftxui::bold,
-                ftxui::text("[p] Pause  [r] Resume  [s] Stop"),
-                ftxui::separator(),
-                ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
-                ftxui::gauge(volume),
-                ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
-                ftxui::gauge(pitchRatio),
-                ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
-                ftxui::gauge(panRatio),
-                ftxui::text("[m] Mute  [,/.] Volume"),
-                ftxui::text("[-/=] Pitch  [[/]] Pan"),
-                ftxui::separator(),
-                ftxui::text("Application") | ftxui::bold,
-                ftxui::text("[l] Reload library"),
-                ftxui::text("[q] Quit"),
-
-            }) | ftxui::border | ftxui::flex;
-
-            return ftxui::hbox({
-
-                libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
-                playbackPanel | ftxui::flex,
-            }) | ftxui::flex;});
-
-        auto component = ftxui::CatchEvent(renderer, [this](ftxui::Event event){
 
             return handleEvent(event);
         });
-        
+                
         refreshThread = std::jthread([this](std::stop_token token){
 
             while(!token.stop_requested() && running.load()){
@@ -252,13 +200,22 @@ namespace Rose{
 
     void PlayerUI::start(){
 
-        impl->initializeCommands();
-
         if(impl->running.exchange(true)) return;
+
+        impl->reloadSongs();
+
+        impl->initializeCommands();
+        
+        impl->songsScreen = impl->renderSongsScreen();
+        impl->playlistsScreen = impl->renderPlaylistsScreen();
+        impl->albumsScreen = impl->renderAlbumsScreen();
+        impl->settingsScreen = impl->renderSettingsScreen();
+
+        impl->tabs = ftxui::Container::Tab({impl->songsScreen, impl->playlistsScreen, impl->albumsScreen, impl->settingsScreen}, &impl->selectedTab);
 
         impl->uiThread = std::jthread([this](std::stop_token){
 
-            impl->runUILoop();
+                impl->runUILoop();
         });
         
     }
@@ -352,6 +309,206 @@ namespace Rose{
                 requestStop();
             }}
         };
+    }
+
+    ftxui::Component PlayerUI::Impl::getCurrentScreen(){
+
+        switch (currentView){
+
+            case View::Songs: return songsScreen;
+            case View::Playlists: return playlistsScreen;
+            case View::Albums: return albumsScreen;
+            case View::Settings: return settingsScreen;
+        }
+
+        return nullptr;
+    }
+
+    ftxui::Component PlayerUI::Impl::renderSongsScreen(){
+
+        auto menuOption = ftxui::MenuOption::Vertical();
+
+        menuOption.on_enter = [this]{
+
+            std::lock_guard lock{libraryMutex};
+
+            if(!songs.empty() && selectedSong >= 0 && selectedSong < static_cast<int>(songs.size())){
+
+                    lastPlayedTrack = songs[selectedSong].title;
+                    playbackState = "Now playing";
+
+                    player.playTrack(songs[selectedSong].id);
+                }
+            };
+
+            auto menu = ftxui::Menu(&songLabels, &selectedSong, menuOption);
+
+            auto container = ftxui::Container::Vertical({
+                menu
+            });
+
+            constexpr auto seekStep = std::chrono::milliseconds{5000};
+
+            auto screenComponent = ftxui::Renderer(container, [this, menu]{
+
+                auto info = player.info();
+
+                const float volume = info.volume;
+                const float pitch = info.pitch;
+                const float pan = info.pan;
+
+                const float pitchRatio = std::clamp((pitch - 0.1f) / 1.9f, 0.0f, 1.0f);
+
+                const float panRatio = (pan + 1.0f) / 2.0f;
+
+                const double posSec = info.position.count() / 1000.0;
+                const double durSec = info.duration.count() / 1000.0;
+
+                const float ratio = durSec > 0.0 ? static_cast<float>(std::clamp(posSec / durSec, 0.0, 1.0)) : 0.0f;
+                
+                std::lock_guard lock{libraryMutex};
+
+                auto libraryPanel = ftxui::vbox({
+
+                    ftxui::text(std::format("Library ({} tracks)", songs.size())) | ftxui::bold,
+                    ftxui::separator(),
+                    songs.empty() ? ftxui::text("No songs found.") | ftxui::dim : menu->Render()
+                        | ftxui::vscroll_indicator
+                        | ftxui::frame
+                        | ftxui::flex,}) | ftxui::border | ftxui::flex;
+
+                auto playbackPanel = ftxui::vbox({
+
+                    ftxui::text(lastPlayedTrack),
+                    ftxui::text(playbackState) | ftxui::dim,
+                    ftxui::separator(),
+                    ftxui::text("Playback Progress") | ftxui::bold,
+                    ftxui::text(std::format("{} / {}",formatTime(posSec),formatTime(durSec))),
+                    ftxui::gauge(ratio),
+                    ftxui::separator(),
+                    ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
+                    ftxui::gauge(volume),
+                    ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
+                    ftxui::gauge(pitchRatio),
+                    ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
+                    ftxui::gauge(panRatio),
+                    ftxui::separator(),
+                    ftxui::text("Controls") | ftxui::bold,
+                    ftxui::text("[p] Pause  [r] Resume  [s] Stop [-/=] Pitch  [[/]] Pan [,/.] Volume [m] Mute [l] Reload library [q] Quit"),}) | ftxui::border | ftxui::flex;
+
+                return ftxui::hbox({
+
+                    libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
+                    playbackPanel | ftxui::flex,}) | ftxui::flex;
+        });
+
+        return ftxui::CatchEvent(screenComponent, [this, seekStep](ftxui::Event event){
+            
+            //Support for special depends on the terminal, this should work on most modern terminal emulators
+            //shift + left
+            if(event == ftxui::Event::Special("\x1B[1;2D")){
+
+                const auto info = player.info();
+
+                const auto target = std::max(info.position - seekStep / 5,info.position.zero());
+
+                player.seek(target);
+
+                return true;
+            }
+
+            //shift + right
+            if(event == ftxui::Event::Special("\x1B[1;2C")){
+
+                const auto info = player.info();
+
+                const auto target = std::min(info.position + seekStep / 5,info.duration);
+
+                player.seek(target);
+
+                return true;
+            }
+
+            if(event == ftxui::Event::ArrowLeft){
+
+                const auto info = player.info();
+
+                const auto target = std::max(info.position - seekStep, info.position.zero());
+
+                player.seek(target);
+
+                return true;
+            }
+
+            if(event == ftxui::Event::ArrowRight){
+
+                const auto info = player.info();
+
+                const auto target = std::min(info.position + seekStep, info.duration);
+
+                player.seek(target);
+
+                return true;
+            }
+
+            return false;});
+    }
+
+    ftxui::Component PlayerUI::Impl::renderPlaylistsScreen(){
+
+        auto playlistLabels = std::make_shared<std::vector<std::string>>();
+
+        //Populate playlists
+
+        auto selectedPlaylist = std::make_shared<int>(0);
+
+        auto menu = ftxui::Menu(
+            playlistLabels.get(),
+            selectedPlaylist.get()
+        );
+
+        auto container = ftxui::Container::Vertical({
+            menu
+        });
+
+        return ftxui::Renderer(container, [menu, playlistLabels, selectedPlaylist] {
+
+            return ftxui::vbox({
+                ftxui::text("Playlists") | ftxui::bold,
+                ftxui::separator(),
+                menu->Render()
+                | ftxui::vscroll_indicator
+                | ftxui::frame
+                | ftxui::flex,
+
+            }) | ftxui::border | ftxui::flex;
+        });
+
+    }
+
+    ftxui::Component PlayerUI::Impl::renderAlbumsScreen(){
+
+    return ftxui::Renderer([]{
+
+            return ftxui::vbox({
+                ftxui::text("Albums") | ftxui::bold,
+                ftxui::separator(),
+                ftxui::text("Coming soon...") | ftxui::dim,
+            }) | ftxui::border | ftxui::flex;
+        });    
+    }   
+
+    ftxui::Component PlayerUI::Impl::renderSettingsScreen(){
+
+        return ftxui::Renderer([] {
+
+            return ftxui::vbox({
+                ftxui::text("Settings") | ftxui::bold,
+                ftxui::separator(),
+                ftxui::text("Audio Settings"),
+                ftxui::text("Interface Settings"),}) | ftxui::border | ftxui::flex;
+        });
+
     }
 
     bool PlayerUI::Impl::handleEvent(ftxui::Event event){

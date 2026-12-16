@@ -1,10 +1,15 @@
 #include "roseplayer/Core/App.hpp"
+#include <cstddef>
+#include <stdexcept>
 
 namespace Rose{
 
     void App::initializeUserLibrary(){
 
-        library.scanUserLibrary("userLib/include.txt");
+        std::size_t addedTracks{0};
+        std::string error{};
+
+        if(!library.scanUserLibrary("userLib/include.txt", &addedTracks, &error)) throw std::runtime_error("Could not initialize the music library: " + error + "\n");
     }
 
     int App::run(){

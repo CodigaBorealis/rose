@@ -3,6 +3,7 @@
 #include "roseplayer/Database/Database.hpp"
 #include "roseplayer/Player/PlaybackBackend.hpp"
 #include "roseplayer/Player/Decoder.hpp"
+#include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -39,6 +40,8 @@ namespace Rose{
         void resume();
         void stop();
 
+        void seek(std::chrono::milliseconds position);
+
         void requestShutdown();
         void join();
         void shutdown();
@@ -72,13 +75,14 @@ namespace Rose{
             SetPitch,
             PanLeft,
             PanRight,
-            SetPan
+            SetPan,
+            Seek
         };
 
         struct PlayerCommand{
 
             PlayerCommandType type;
-            std::filesystem::path filepath;
+            std::filesystem::path filepath{};
             float value{0.0f};
         };
 

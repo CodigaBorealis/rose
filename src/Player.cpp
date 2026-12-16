@@ -148,6 +148,11 @@ namespace Rose{
 
                     backend.setPan(command.value);
                     break;
+
+                case PlayerCommandType::Seek:
+
+                    backend.seek(command.value);
+                    break;
                 }
             }
 
@@ -238,5 +243,11 @@ namespace Rose{
 
         queue({PlayerCommandType::Stop});
     }  
+
+    void Player::seek(std::chrono::milliseconds position){
+        
+        //miniaudio uses seconds not miliseconds
+        queue({PlayerCommandType::Seek, {}, std::chrono::duration<float>(position).count()});
+    }
 
 }

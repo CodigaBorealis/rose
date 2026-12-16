@@ -1,8 +1,11 @@
 #include "roseplayer/Database/LibraryManager.hpp"
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <system_error>
 #include <vector>
 
 extern "C"{
@@ -14,25 +17,42 @@ namespace Rose{
 
     namespace{
 
-        std::vector<std::filesystem::path> getIncludePaths(const std::filesystem::path& includeFile){
+        bool tryGetIncludePaths(const std::filesystem::path& includeFile, std::vector<std::filesystem::path>& outIncludes, std::string* outError){
 
-            std::vector<std::filesystem::path> includes{};
+            std::error_code ec{};
+
+            if(!std::filesystem::exists(includeFile, ec) || ec){
+
+                if(outError) *outError = "Include file not found: " + includeFile.string() + (ec ? (" (" + ec.message() + ")") : "");
+
+                return false;
+            }
 
             std::ifstream file{includeFile};
 
-            if(!file) throw std::runtime_error("Could not open 'include.txt' file is missing");
+            if(!file.is_open()){
+
+                if(outError) *outError = "Could not open include file: " + includeFile.string();
+
+                return false;
+            }
+
+            outIncludes.clear();
 
             std::string line{};
 
             while(std::getline(file, line)){
 
+                if(!line.empty() && line.back() == '\r') line.pop_back();
+
                 if(line.empty()) continue;
 
-                includes.emplace_back(line);
+                outIncludes.emplace_back(line);
             }
-            
-            return includes;
+
+            return true;
         }
+    }
 
         bool isSoundFile(const std::filesystem::path& path){
 
@@ -63,19 +83,24 @@ namespace Rose{
 
             return hasAudio;
         }
-    }
 
     SongID LibraryManager::addSong(const std::filesystem::path& filepath){
+
+        std::unique_lock lock{mutex};
 
         return database.addSong(filepath);
     }
 
     void LibraryManager::removeSong(SongID id){
 
+        std::unique_lock lock{mutex};
+
         database.removeSong(id);
     }
 
     void LibraryManager::updateSong(SongID id){
+
+        std::unique_lock lock{mutex};
 
         auto song = getSong(id);
 
@@ -86,15 +111,21 @@ namespace Rose{
 
     std::optional<Song> LibraryManager::getSong(SongID id) const{
 
+        std::shared_lock lock{mutex};
+
         return database.getSongData(id);
     }
 
     std::vector<Song> LibraryManager::getAllSongs() const{
 
+        std::shared_lock lock{mutex};
+
         return database.getAllSongs();
     }
 
     std::optional<std::filesystem::path> LibraryManager::resolveAudioPath(SongID id, std::size_t version) const{
+
+        std::shared_lock lock{mutex};
 
         auto data =  database.getSongData(id);
 
@@ -105,6 +136,8 @@ namespace Rose{
 
     PlaylistID LibraryManager::addPlaylist(std::string_view name, SongID firstTrack){
         
+        std::unique_lock lock{mutex};
+
         auto track = getSong(firstTrack);
 
         auto id = database.createPlaylist(name);
@@ -118,10 +151,14 @@ namespace Rose{
 
     void LibraryManager::removePlaylist(PlaylistID id){
 
+        std::unique_lock lock{mutex};
+
         database.removePlaylist(id);
     }
 
     void LibraryManager::updatePlaylist(PlaylistID id){
+
+        std::unique_lock lock{mutex};
 
         auto playlist = getPlaylist(id);
 
@@ -132,52 +169,94 @@ namespace Rose{
 
     void LibraryManager::addToPlaylist(SongID songID, PlaylistID playlistID, std::size_t index){
 
+        std::unique_lock lock{mutex};
+
         database.addSongToPlaylist(songID, playlistID, index);
     }
 
     std::vector<Playlist> LibraryManager::getAllPlaylists() const{
+
+        std::shared_lock lock{mutex};
 
         return database.getAllPlaylists();
     }
 
     std::optional<Playlist> LibraryManager::getPlaylist(PlaylistID id) const{
 
+        std::shared_lock lock{mutex};
+
         return database.getPlaylistData(id);
     }
 
     std::optional<SongID> LibraryManager::getSongID(std::string_view name) const{
+
+        std::shared_lock lock{mutex};
 
         return database.getSongID(name);
     }
 
     std::optional<PlaylistID> LibraryManager::getPlaylistID(std::string_view name) const{
 
+        std::shared_lock lock{mutex};
+
         return database.getPlaylistID(name);
     }
 
-    void LibraryManager::scanUserLibrary(const std::filesystem::path& includeFile){
+    bool LibraryManager::scanUserLibrary(const std::filesystem::path& includeFile, std::size_t* addedCount, std::string* outError){
 
-        auto includes = getIncludePaths(includeFile);
+        std::vector<std::filesystem::path> includes{};
+
+        if(!tryGetIncludePaths(includeFile, includes, outError)) return false;
+
+        std::vector<std::filesystem::path> audioFiles{};
 
         for(const auto& path : includes){
 
-            if(std::filesystem::is_directory(path)){
+            std::error_code ec{};
 
-                for(const auto& entry : std::filesystem::directory_iterator(path)){
+            if(std::filesystem::is_directory(path, ec)){
 
-                    if(!entry.is_regular_file()) continue;
+                std::filesystem::directory_iterator it{path, std::filesystem::directory_options::skip_permission_denied, ec};
+
+                if(ec){
+
+                    if(outError) *outError = "Failed iterating directory '" + path.string() + "': " + ec.message();
+
+                    continue;
+                }
+
+                for(const auto& entry : it){
+
+                    std::error_code entryEc{};
+
+                    if(!entry.is_regular_file(entryEc) || entryEc) continue;
 
                     if(!isSoundFile(entry.path())) continue;
 
-                    addSong(entry.path());
+                    audioFiles.push_back(entry.path());
                 }
 
-            }else if(std::filesystem::is_regular_file(path)){
-                
-                if(!isSoundFile(path)) continue;
-                
-                addSong(path);
+            }else if(!ec && std::filesystem::is_regular_file(path, ec) && !ec){
+
+                if(isSoundFile(path)) audioFiles.push_back(path);
             }
         }
+
+        std::size_t added{0};
+
+        {
+            std::unique_lock lock{mutex};
+
+            for(const auto& file : audioFiles){
+
+                database.addSong(file);
+
+                ++added;
+            }
+        }
+
+        if(addedCount) *addedCount = added;
+
+        return true;
     }
 }

@@ -36,6 +36,8 @@ namespace Rose{
         float getPan() const noexcept;
         float getPitch() const noexcept;
 
+        void seek(float position);
+
         PlaybackInfo getPlaybackInfo() const;
 
         void update();
