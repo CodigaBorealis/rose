@@ -116,6 +116,9 @@ namespace Rose{
         impl->state.status = PlaybackStatus::Playing;
         impl->state.currentSoundPath = requested;
 
+        setVolume(impl->state.volume);
+        setPitch(impl->state.pitch);
+        setPan(impl->state.pan);
     }
     
     void PlaybackBackend::setVolume(float volume){
@@ -129,16 +132,20 @@ namespace Rose{
 
     void PlaybackBackend::setPitch(float pitch){
         
-        impl->state.pitch = pitch;
+        float clamped = std::clamp(pitch, 0.1f, 2.0f);
 
-        ma_sound_set_pitch(&impl->currentSound, pitch);
+        impl->state.pitch = clamped;
+
+        ma_sound_set_pitch(&impl->currentSound, clamped);
     }
 
     void PlaybackBackend::setPan(float pan){
 
-        impl->state.pan = pan;
+        float clamped = std::clamp(pan, -1.0f, 1.0f);
 
-        ma_sound_set_pan(&impl->currentSound, pan);
+        impl->state.pan = clamped;
+
+        ma_sound_set_pan(&impl->currentSound, clamped);
     }
 
 

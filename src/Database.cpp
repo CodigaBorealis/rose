@@ -10,7 +10,6 @@
 #include <sqlite3.h>
 #include <stdexcept>
 #include <vector>
-#include <iostream>
 
 namespace Rose{
 
@@ -700,11 +699,6 @@ namespace Rose{
 
                 ids.push_back(SongID{static_cast<std::uint64_t>(statement.integer(0))});
             }
-        }
-
-        for(auto& song : ids){
-
-            std::cout << "ID: " << song.id << "\n";
         }
 
         std::vector<Song> songs{};

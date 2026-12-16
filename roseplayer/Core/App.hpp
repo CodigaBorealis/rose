@@ -21,7 +21,10 @@ namespace Rose{
             :
             library("userLib/library.sql"),
             player(library),
-            ui(player, library)
+            ui(player, library, [this]{
+
+                onUIClosed();
+            })
             {}
 
         ~App(){
@@ -35,6 +38,8 @@ namespace Rose{
         void requestStop();
 
         private:
+
+        void onUIClosed();
 
         LibraryManager library;
         Player player;

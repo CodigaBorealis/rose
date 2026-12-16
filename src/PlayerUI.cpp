@@ -35,10 +35,11 @@ namespace Rose{
     }
     struct PlayerUI::Impl{
 
-        Impl(Player& player, LibraryManager& library)
+        Impl(Player& player, LibraryManager& library, std::move_only_function<void()> onClose)
             :
             player(player),
             library(library),
+            onClose(std::move(onClose)),
             screen(ftxui::ScreenInteractive::Fullscreen())
             {}
 
@@ -48,6 +49,9 @@ namespace Rose{
 
         Player& player;
         LibraryManager& library;
+        std::move_only_function<void()> onClose;
+        std::atomic<bool> closeNotified{false};
+
         ftxui::ScreenInteractive screen;
         std::atomic<bool> running{false};
         std::jthread uiThread;
@@ -70,8 +74,7 @@ namespace Rose{
         
         void reloadSongs();
 
-
-        
+        void notifyAppClose();;
     };
 
     void PlayerUI::Impl::runUILoop(){
@@ -88,7 +91,7 @@ namespace Rose{
 
                 lastPlayedTrack = songs[selectedSong].title;
                 playbackState = "Now playing";
-
+                
                 player.playTrack(songs[selectedSong].id);
             }
         };
@@ -104,9 +107,17 @@ namespace Rose{
 
             auto info = player.info();
 
+            const float volume = info.volume;
+            const float pitch = info.pitch;
+            const float pan = info.pan;
+
+            const float volumeRatio = volume;
+            const float pitchRatio = std::clamp((pitch - 0.1f) / 1.9f, 0.0f, 1.0f);
+            const float panRatio = (pan + 1.0f) / 2.0f;
+
             const double posSec = info.position.count() / 1000.0;
             const double durSec = info.duration.count() / 1000.0;
-
+            
             const float ratio = (durSec > 0.0) ? static_cast<float>(std::clamp(posSec / durSec, 0.0, 1.0)): 0.0f;
 
             std::lock_guard lock{libraryMutex};
@@ -133,7 +144,12 @@ namespace Rose{
                 ftxui::text("Playback Controls") | ftxui::bold,
                 ftxui::text("[p] Pause  [r] Resume  [s] Stop"),
                 ftxui::separator(),
-                ftxui::text("Audio Controls") | ftxui::bold,
+                ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
+                ftxui::gauge(volume),
+                ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
+                ftxui::gauge(pitchRatio),
+                ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
+                ftxui::gauge(panRatio),
                 ftxui::text("[m] Mute  [,/.] Volume"),
                 ftxui::text("[-/=] Pitch  [[/]] Pan"),
                 ftxui::separator(),
@@ -175,6 +191,7 @@ namespace Rose{
         running.store(false);
 
         player.requestShutdown();
+        notifyAppClose();
     }   
 
     void PlayerUI::Impl::requestStop(){
@@ -222,13 +239,14 @@ namespace Rose{
         if(running.load()) screen.PostEvent(ftxui::Event::Custom);
     }
 
-    PlayerUI::PlayerUI(Player& player, LibraryManager& library)
+    PlayerUI::PlayerUI(Player& player, LibraryManager& library, CloseCallback onClose)
         :
-        impl(std::make_unique<Impl>(player, library))
+        impl(std::make_unique<Impl>(player, library, std::move(onClose)))
         {}
 
     PlayerUI::~PlayerUI(){
 
+        impl->closeNotified.store(true);
         stop();
     }
 
@@ -353,5 +371,11 @@ namespace Rose{
         }
 
         return false;
+    }
+
+    void PlayerUI::Impl::notifyAppClose(){
+
+        if(!closeNotified.exchange(true) && onClose) onClose();
+
     }
 }

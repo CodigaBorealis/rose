@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <memory>
 
 namespace Rose{
@@ -13,7 +14,9 @@ namespace Rose{
         PlayerUI(const PlayerUI&) = delete;
         PlayerUI& operator=(const PlayerUI&) = delete;
 
-        PlayerUI(Player& player, LibraryManager& library);
+        using CloseCallback = std::move_only_function<void()>;
+        
+        PlayerUI(Player& player, LibraryManager& library, CloseCallback onClose = {});
         ~PlayerUI();
 
         void start();

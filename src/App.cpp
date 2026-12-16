@@ -50,7 +50,16 @@ namespace Rose{
 
     }
 
+    void App::onUIClosed(){
 
+        {
 
+            std::lock_guard lock{stateMutex};
 
+            running = false;
+            stopRequested = true;
+        }
+
+        stopCv.notify_all();
+    }
 }
