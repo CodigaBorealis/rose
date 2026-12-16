@@ -18,7 +18,7 @@ namespace Rose{
             :
             player(player),
             library(library),
-            screen(ftxui::ScreenInteractive::TerminalOutput())
+            screen(ftxui::ScreenInteractive::Fullscreen())
             {}
 
         ~Impl() = default;
@@ -119,7 +119,7 @@ namespace Rose{
 
     void PlayerUI::Impl::requestStop(){
 
-        if(running.exchange(false)) return;
+        if(!running.exchange(false)) return;
 
         player.requestShutdown();
         screen.Exit();

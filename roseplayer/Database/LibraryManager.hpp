@@ -19,6 +19,7 @@ namespace Rose{
             :
             database(std::move(installationFolder) / "userLibrary.sql")
             {}
+
         SongID addSong(const std::filesystem::path& filepath);
         void removeSong(SongID id);
         void updateSong(SongID id);

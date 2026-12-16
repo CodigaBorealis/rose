@@ -18,6 +18,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI
     GIT_TAG v7.0.3
 )
+
 FetchContent_MakeAvailable(ftxui)
 
 find_package(TagLib CONFIG REQUIRED)
@@ -41,6 +42,7 @@ add_executable(Roseplayer
     src/MetadataReader.cpp
     src/LibraryManager.cpp
     src/PlayerUI.cpp
+    src/App.cpp
 )
 
 target_link_libraries(Roseplayer
@@ -58,4 +60,5 @@ target_link_libraries(Roseplayer
 target_include_directories(Roseplayer
     PRIVATE
         ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/..
 )
