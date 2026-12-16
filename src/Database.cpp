@@ -711,11 +711,22 @@ namespace Rose{
 
         songs.reserve(ids.size());
 
+        std::size_t actualSize{0};
+
         for(const auto& id : ids){
 
-            if(auto song = getSongData(id)) songs.push_back(std::move(*song));
+            if(auto song = getSongData(id)){
+                
+                if(!std::filesystem::exists(song->audioFiles[0].path)) continue;
+
+                actualSize ++;
+
+                songs.push_back(std::move(*song));
+            }
                 
         }
+
+        songs.resize(actualSize);
 
         return songs;        
     }

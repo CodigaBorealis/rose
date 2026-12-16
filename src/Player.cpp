@@ -134,13 +134,13 @@ namespace Rose{
 
                 case PlayerCommandType::PanLeft:
 
-                    backend.setPan(backend.getPan() + command.value);
+                    backend.setPan(backend.getPan() - command.value);
 
                     break;
 
                 case PlayerCommandType::PanRight:
 
-                    backend.setPan(backend.getPan() - command.value);
+                    backend.setPan(backend.getPan() + command.value);
 
                     break;
 

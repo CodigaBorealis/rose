@@ -106,7 +106,7 @@ namespace Rose{
 
             std::filesystem::path executable = getExecutablePath();
             std::filesystem::path directory = executable.parent_path();
-            
+        /*
             if(directory.filename() != "roseplayer"){
 
                 std::filesystem::path destination = directory / "roseplayer";
@@ -125,7 +125,7 @@ namespace Rose{
 
                 return false;
             }
-
+*/
             std::filesystem::path config = directory / "config.json";
 
            if(!std::filesystem::exists(config)){
