@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 4.2.3)
 
 project(Roseplayer LANGUAGES C CXX)
@@ -8,7 +7,19 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(ftxui CONFIG REQUIRED)
+include(FetchContent)
+
+set(FTXUI_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(FTXUI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(FTXUI_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    ftxui
+    GIT_REPOSITORY https://github.com/ArthurSonzogni/FTXUI
+    GIT_TAG v7.0.3
+)
+FetchContent_MakeAvailable(ftxui)
+
 find_package(TagLib CONFIG REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -29,22 +40,18 @@ add_executable(Roseplayer
     src/Player.cpp
     src/MetadataReader.cpp
     src/LibraryManager.cpp
+    src/PlayerUI.cpp
 )
 
 target_link_libraries(Roseplayer
     PRIVATE
-
-
-        ftxui::screen
-        ftxui::dom
         ftxui::component
+        ftxui::dom
+        ftxui::screen
 
         TagLib::tag
-
         SQLite::SQLite3
-
         miniaudio
-
         PkgConfig::FFMPEG
 )
 
