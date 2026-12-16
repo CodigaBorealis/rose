@@ -2,10 +2,9 @@
 
 namespace Rose{
 
-    void App::seedDefaultLibrary(){
+    void App::initializeUserLibrary(){
 
-        library.addSong("/home/xd/Downloads/bgm.ogg");
-        library.addSong("/home/xd/Downloads/Aoi Chou.mp3");
+        library.scanUserLibrary("userLib/include.txt");
     }
 
     int App::run(){

@@ -1,14 +1,15 @@
 #include "roseplayer/Core/App.hpp"
-#include "roseplayer/Database/LibraryManager.hpp"
-#include "roseplayer/Database/LibraryManager.hpp"
-#include "roseplayer/Player/Player.hpp"
-#include "roseplayer/UI/PlayerUI.hpp"
-#include <thread>
-#include <chrono>
+
+namespace Rose{
+
+    bool bootstrap();
+}
 
 int main(){
 
-    Rose::App app{"Library"};
-    app.seedDefaultLibrary();
+    if(!Rose::bootstrap()) return 1;
+
+    Rose::App app{};
+    app.initializeUserLibrary();
     return app.run();
 }

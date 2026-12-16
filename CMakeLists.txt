@@ -43,6 +43,7 @@ add_executable(Roseplayer
     src/LibraryManager.cpp
     src/PlayerUI.cpp
     src/App.cpp
+    src/bootstrap.cpp
 )
 
 target_link_libraries(Roseplayer
@@ -56,6 +57,10 @@ target_link_libraries(Roseplayer
         miniaudio
         PkgConfig::FFMPEG
 )
+
+if(WIN32)
+    target_link_libraries(Roseplayer PRIVATE Shell32)
+endif()
 
 target_include_directories(Roseplayer
     PRIVATE

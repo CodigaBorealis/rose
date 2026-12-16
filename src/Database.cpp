@@ -29,7 +29,7 @@ namespace Rose{
 
                 if(result != SQLITE_OK){
 
-                    std::string errorMessage = "Error opening database: " + std::string{sqlite3_errmsg(connection)};
+                    std::string errorMessage = "Error opening database: " + std::string{sqlite3_errmsg(connection)} + " FILE: " + file.c_str();
 
                     if(connection) sqlite3_close(connection);
 
@@ -38,12 +38,14 @@ namespace Rose{
 
                 db.reset(connection);
 
-                SQL::execute(db.get(), SQL::Queries::INIT_DB);
+                initFile();
 
             }
-
+        
         SQLitePtr db{nullptr, &sqlite3_close};
         std::filesystem::path file{};
+
+        void initFile();
     };
 
     namespace{
@@ -83,7 +85,7 @@ namespace Rose{
 
     const std::filesystem::path targetPath = ec ? filepath : normalized;
 
-    if(!std::filesystem::exists(targetPath)) throw std::runtime_error("Audio file does not exist");
+    if(!std::filesystem::exists(targetPath)) throw std::runtime_error("Audio file does not exist: " + targetPath.string());
     
 
     const std::string normalizedStr = targetPath.string();
@@ -789,4 +791,15 @@ namespace Rose{
 
     }
 
+    void Database::Impl::initFile(){
+        
+        if(!db) throw std::runtime_error("Could not initialize music database");
+
+        SQL::execute(db.get(), SQL::Queries::INIT_DB);
+    }
+
+    void Database::initFile(){
+
+        impl->initFile();
+    }
 }

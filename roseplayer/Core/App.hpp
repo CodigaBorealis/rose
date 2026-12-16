@@ -17,9 +17,9 @@ namespace Rose{
         App(App&&) = delete;
         App& operator=(App&&) = delete;
 
-        explicit App(std::filesystem::path libraryPath)
+        explicit App()
             :
-            library(std::move(libraryPath)),
+            library("userLib/library.sql"),
             player(library),
             ui(player, library)
             {}
@@ -30,7 +30,7 @@ namespace Rose{
             player.shutdown();
         }
 
-        void seedDefaultLibrary();
+        void initializeUserLibrary();
         int run();
         void requestStop();
 

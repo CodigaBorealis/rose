@@ -15,11 +15,13 @@ namespace Rose{
 
         public:
 
-        constexpr LibraryManager(std::filesystem::path installationFolder)
+        constexpr LibraryManager(std::filesystem::path librarySql)
             :
-            database(std::move(installationFolder) / "userLibrary.sql")
+            database(std::move(librarySql))
             {}
 
+        void scanUserLibrary(const std::filesystem::path& includeFile);
+        
         SongID addSong(const std::filesystem::path& filepath);
         void removeSong(SongID id);
         void updateSong(SongID id);

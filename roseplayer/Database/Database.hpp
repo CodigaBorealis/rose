@@ -52,7 +52,7 @@ namespace Rose{
     bool removeAlbum(AlbumID id);
     bool updateAlbum(const Album& album);
 
-    
+    void initFile();
     
     std::optional<Song> getSongData(SongID song) const;
     std::optional<Playlist> getPlaylistData(PlaylistID playlist) const;

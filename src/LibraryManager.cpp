@@ -1,7 +1,69 @@
 #include "roseplayer/Database/LibraryManager.hpp"
+#include <filesystem>
+#include <fstream>
 #include <optional>
+#include <stdexcept>
+#include <vector>
+
+extern "C"{
+
+    #include <libavformat/avformat.h>
+}
 
 namespace Rose{
+
+    namespace{
+
+        std::vector<std::filesystem::path> getIncludePaths(const std::filesystem::path& includeFile){
+
+            std::vector<std::filesystem::path> includes{};
+
+            std::ifstream file{includeFile};
+
+            if(!file) throw std::runtime_error("Could not open 'include.txt' file is missing");
+
+            std::string line{};
+
+            while(std::getline(file, line)){
+
+                if(line.empty()) continue;
+
+                includes.emplace_back(line);
+            }
+            
+            return includes;
+        }
+
+        bool isSoundFile(const std::filesystem::path& path){
+
+            AVFormatContext* formatContext = nullptr;
+
+            if(avformat_open_input(&formatContext, path.string().c_str(), nullptr, nullptr) < 0) return false;
+
+            if(avformat_find_stream_info(formatContext, nullptr) < 0){
+
+                avformat_close_input(&formatContext);
+
+                return false;
+            }
+
+            bool hasAudio = false;
+
+            for(std::size_t x = 0; x < formatContext->nb_streams; ++x){
+
+                if(formatContext->streams[x]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO){
+
+                    hasAudio = true;
+
+                    break;
+                }
+            }
+
+            avformat_close_input(&formatContext);
+
+            return hasAudio;
+        }
+    }
 
     SongID LibraryManager::addSong(const std::filesystem::path& filepath){
 
@@ -93,4 +155,29 @@ namespace Rose{
         return database.getPlaylistID(name);
     }
 
+    void LibraryManager::scanUserLibrary(const std::filesystem::path& includeFile){
+
+        auto includes = getIncludePaths(includeFile);
+
+        for(const auto& path : includes){
+
+            if(std::filesystem::is_directory(path)){
+
+                for(const auto& entry : std::filesystem::directory_iterator(path)){
+
+                    if(!entry.is_regular_file()) continue;
+
+                    if(!isSoundFile(entry.path())) continue;
+
+                    addSong(entry.path());
+                }
+
+            }else if(std::filesystem::is_regular_file(path)){
+                
+                if(!isSoundFile(path)) continue;
+                
+                addSong(path);
+            }
+        }
+    }
 }
