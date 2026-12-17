@@ -47,6 +47,10 @@ add_executable(Roseplayer
     src/PlayerUI.cpp
     src/App.cpp
     src/bootstrap.cpp
+    src/KeybindRouter.cpp
+    src/SongListModel.cpp
+    src/VisualizerState.cpp
+    src/StringUtils.cpp
 )
 
 target_link_libraries(Roseplayer

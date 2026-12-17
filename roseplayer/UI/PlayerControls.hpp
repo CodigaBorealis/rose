@@ -1,30 +1,30 @@
 #pragma once
 
-namespace Rose::Controls{
+namespace Rose::UI::Controls{
 
         namespace Playback{
 
-        constexpr char Pause = 'p';
-        constexpr char Resume = 'r';
-        constexpr char Stop = 's';
+        constexpr char PAUSE = 'p';
+        constexpr char RESUME = 'r';
+        constexpr char STOP = 's';
     }
 
     namespace Audio{
 
-        constexpr char Mute = 'm';
-        constexpr char VolumeDown = ',';
-        constexpr char VolumeUp = '.';
-        constexpr char PitchDown = '-';
-        constexpr char PitchUp = '=';
-        constexpr char PanLeft = '[';
-        constexpr char PanRight = ']';
+        constexpr char MUTE = 'm';
+        constexpr char VOLUME_DOWN = ',';
+        constexpr char VOLUME_UP = '.';
+        constexpr char PITCH_DOWN = '-';
+        constexpr char PITCH_UP = '=';
+        constexpr char PAN_LEFT = '[';
+        constexpr char PAN_RIGHT = ']';
     }
 
     namespace Application{
 
-        constexpr char Reload = 'l';
-        constexpr char Quit = 'q';
-        constexpr char Sort = ' ';
+        constexpr char RELOAD = 'l';
+        constexpr char QUIT = 'q';
+        constexpr char SORT = ' ';
 
     }
 
