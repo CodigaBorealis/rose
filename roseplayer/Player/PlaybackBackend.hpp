@@ -1,6 +1,8 @@
 #pragma once
 #include "roseplayer/Core/Types.hpp"
+#include <cstddef>
 #include <memory>
+#include <vector>
 
 namespace Rose{
 
@@ -42,6 +44,8 @@ namespace Rose{
 
         void update();
 
+        std::vector<float> consumePcmFrames(std::size_t maxSamples);
+        
         private:
 
         struct Impl;

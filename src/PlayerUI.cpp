@@ -13,6 +13,7 @@
 #include <chrono>
 #include <format>
 #include <ftxui/dom/node.hpp>
+#include <ftxui/screen/color.hpp>
 #include <iterator>
 #include <memory>
 #include <thread>
@@ -23,7 +24,7 @@
 #include <numeric>
 #include <algorithm>
 #include <cctype>
-
+#include <cmath>
 namespace Rose{
 
     namespace{
@@ -60,6 +61,132 @@ namespace Rose{
             Playlists,
             Albums,
             Settings
+        };
+
+        struct VisualizerLevels{
+
+            static constexpr std::size_t bandCount = 256;
+
+            std::array<std::atomic<float>, bandCount> bands{};
+            std::array<float, bandCount> smoothed{};
+
+            static constexpr float smoothing = 0.15f;
+
+            std::chrono::steady_clock::time_point lastUpdate = std::chrono::steady_clock::now();
+
+            void setBand(std::size_t x, float value) noexcept{
+
+                bands[x].store(std::clamp(value, 0.0f, 1.0f),std::memory_order_relaxed);
+            }
+
+            float getBand(std::size_t x) const noexcept{
+
+                return bands[x].load(std::memory_order_relaxed);
+            }
+
+            void updateFromPCM(const std::vector<float>& pcm) noexcept{
+
+                const auto now = std::chrono::steady_clock::now();
+                
+                const float deltaTime = std::chrono::duration<float>(now - lastUpdate).count();
+
+                lastUpdate = now;
+
+                if(pcm.empty()){
+
+                    for(std::size_t band = 0; band < bandCount; ++band){
+
+                        smoothed[band] *= 0.85f;
+
+                        setBand(band, smoothed[band]);
+                    }
+
+                    return;
+                }
+
+                for(std::size_t band = 0; band < bandCount; ++band){
+
+                    const std::size_t start = band * pcm.size() / bandCount;
+                    const std::size_t end = (band + 1) * pcm.size() / bandCount;
+
+                    if(start >= pcm.size()){
+
+                        smoothed[band] *= 0.85f;
+
+                        setBand(band, smoothed[band]);
+
+                        continue;
+                    }
+
+                    float sumSquared = 0.0f;
+
+                    for(std::size_t x = start; x < end; ++x){
+
+                        sumSquared += pcm[x] * pcm[x];
+                    }
+
+                    const float rms = std::sqrt(sumSquared / static_cast<float>(end - start));
+
+                    const float attack = 0.035f;
+                    const float release = 0.120f;
+
+                    const float tau = (rms > smoothed[band]) ? attack : release;
+
+                    const float alpha = 1.0f - std::exp(-deltaTime / tau);
+
+                    smoothed[band] += alpha * (rms - smoothed[band]);
+
+                    setBand(band, smoothed[band]);
+                }
+            }
+        };
+
+        struct BandNormalizer{
+
+            static constexpr std::size_t N = VisualizerLevels::bandCount;
+
+            std::array<float, N> env{};
+            std::array<float, N> peak{};
+            std::array<float, N> output{};
+
+            void update(const VisualizerLevels& raw, bool isPlaying) noexcept{
+
+                constexpr float kAttack = 0.65f;
+                constexpr float kRelease = 0.88f;
+                constexpr float kPeakDecay = 0.995f;
+                constexpr float kMinPeak = 0.15f;
+
+                for(std::size_t x = 0; x < N; ++x){
+
+                    const float input = isPlaying ? raw.getBand(x) : 0.0f;
+
+                    if(input > env[x]){
+
+                        env[x] = std::lerp(env[x], input, kAttack);
+
+                    }else{
+
+                        env[x] *= kRelease;
+
+                        if (env[x] < 0.0005f) env[x] = 0.0f;
+                    }
+
+                    if(env[x] > peak[x]){
+
+                        peak[x] = env[x];
+
+                    }else{
+
+                        peak[x] = std::max(kMinPeak, peak[x] * kPeakDecay);
+                    }
+
+                    const float norm = std::clamp(env[x] / peak[x], 0.0f, 1.0f);
+
+                    output[x] = std::sqrt(norm);
+
+                    if(output[x] < 0.0005f) output[x] = 0;
+                }
+            }
         };
 
         using Command = std::function<void()>;
@@ -102,7 +229,7 @@ namespace Rose{
         void reloadSongs();
         void sortSongsAlphabetically();
         void filterSongs();
-        void notifyAppClose();;
+        void notifyAppClose();
 
         ftxui::Component renderSongsScreen();
         ftxui::Component renderPlaylistsScreen();
@@ -110,11 +237,26 @@ namespace Rose{
         ftxui::Component renderSettingsScreen();
 
         ftxui::Element buildTabBar() const;
+        ftxui::Element makeVisualizerBar(float level, int maxHeight = 16);
 
         int selectedTab = 0;
         int activeComponent = 1;
         ftxui::Component tabs;
+        VisualizerLevels visualizer{};
+        BandNormalizer normalizer{};
+        std::array<float, VisualizerLevels::bandCount> smoothedBands{};
+
     };
+
+    ftxui::Element PlayerUI::Impl::makeVisualizerBar(float level, int maxHeight){
+
+        const float clamped = std::clamp(level, 0.0f, 1.0f);
+
+        return ftxui::vbox({
+            
+            ftxui::gauge(clamped)  | ftxui::flex,
+        }) | ftxui::flex;
+    }
 
     void PlayerUI::Impl::filterSongs(){
 
@@ -218,7 +360,6 @@ namespace Rose{
         return ftxui::hbox(std::move(tabItems)) | ftxui::border;
     };
 
-
     void PlayerUI::Impl::runUILoop(){
 
         auto outerContainer = ftxui::Container::Vertical({tabs});
@@ -250,7 +391,7 @@ namespace Rose{
 
             while(!token.stop_requested() && running.load()){
 
-                std::this_thread::sleep_for(std::chrono::milliseconds{50});
+                std::this_thread::sleep_for(std::chrono::milliseconds{16});
 
                 if(token.stop_requested() || !running.load()) break;
 
@@ -496,7 +637,7 @@ namespace Rose{
 
                 auto libraryPanel = ftxui::vbox({
 
-                    ftxui::text(std::format("Library ({} tracks)", songs.size())) | ftxui::bold,
+                    ftxui::text(std::format("{} tracks", songs.size())) | ftxui::bold,
                     ftxui::separator(),
                     searchInput->Render(),
                     ftxui::separator(),
@@ -511,6 +652,21 @@ namespace Rose{
 
                 }) | ftxui::border | ftxui::flex;;
                 
+                if(info.pcmFrames && !info.pcmFrames->empty() && info.status == PlaybackStatus::Playing) visualizer.updateFromPCM(*info.pcmFrames);
+
+                normalizer.update(visualizer, info.status == PlaybackStatus::Playing);
+
+                ftxui::Elements bars;
+
+                bars.reserve(VisualizerLevels::bandCount);
+
+                for(std::size_t x = 0; x < VisualizerLevels::bandCount; ++x){
+
+                    const float level = (info.status == PlaybackStatus::Playing) ? visualizer.getBand(x) : 0.0f;
+
+                    bars.push_back(makeVisualizerBar(normalizer.output[x], 8));
+                }
+
                 auto playbackPanel = ftxui::vbox({
 
                     ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
@@ -526,6 +682,7 @@ namespace Rose{
                     ftxui::gauge(ratio),
                     ftxui::text(playbackState) | ftxui::dim,
                     ftxui::separator(),
+                    ftxui::hbox(std::move(bars) | ftxui::center) | ftxui::flex,
             
                     }) | ftxui::border | ftxui::flex;
 
@@ -533,14 +690,14 @@ namespace Rose{
 
                         ftxui::hbox({
                             libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
-                            playbackPanel | ftxui::flex,}) | ftxui::flex, controlsPanel | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3),
+                            playbackPanel | ftxui::flex,}) | ftxui::flex, controlsPanel | ftxui::flex,
                     }) | ftxui::flex;
         });
 
         return ftxui::CatchEvent(screenComponent, [this, seekStep, searchInput, menu](ftxui::Event event){
 
             if(event == ftxui::Event::Tab) return true;
-            
+
             if(event == ftxui::Event::Escape && searching){
 
                     searching = false;

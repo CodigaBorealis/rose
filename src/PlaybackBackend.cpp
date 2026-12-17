@@ -1,8 +1,10 @@
 #include "roseplayer/Player/PlaybackBackend.hpp"
 #include "roseplayer/Player/Decoder.hpp"
+#include "roseplayer/Player/RingBuffer.hpp"
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
+#include <vector>
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio/miniaudio.h>
 
@@ -58,13 +60,36 @@ namespace Rose{
 
         Impl(){
 
-            if(ma_engine_init(nullptr, &engine) != MA_SUCCESS) throw std::runtime_error("Could not initialize the audio engine\n");
-        }
+        meterTap->ring = &pcmRing;
+        meterTap->engine = &engine;
+
+        ma_engine_config engineConfig = ma_engine_config_init();
+
+        engineConfig.pProcessUserData = meterTap.get();
+
+        engineConfig.onProcess = [](void* pUserData, float* pFramesOut, ma_uint64 frameCount){
+
+            auto* tap = static_cast<MeterTap*>(pUserData);
+
+            if(!tap || !tap->active.load(std::memory_order_acquire) || !tap->ring || !pFramesOut) return;
+    
+            const ma_uint32 channels = (tap->engine != nullptr) ? ma_engine_get_channels(tap->engine) : 2;
+
+            const std::size_t totalSamples = static_cast<std::size_t>(frameCount) * channels;
+
+            tap->ring->push(pFramesOut, totalSamples);
+        };
+
+        if(ma_engine_init(&engineConfig, &engine) != MA_SUCCESS) throw std::runtime_error("Could not initialize the audio engine\n");
+        
+    }
         
         ~Impl(){
 
+            if(meterTap) meterTap->active.store(false, std::memory_order_release);
+            
             if(soundInitialized) ma_sound_uninit(&currentSound);
-
+            
             ma_engine_uninit(&engine);
         }
 
@@ -76,6 +101,15 @@ namespace Rose{
         std::chrono::steady_clock::time_point actionDeadline{};
         bool soundInitialized{false};
 
+        struct MeterTap{
+            
+            PCM::RingBuffer<32768>* ring{nullptr};
+            ma_engine* engine{nullptr};
+            std::atomic<bool> active{true};
+        };
+
+        std::shared_ptr<MeterTap> meterTap = std::make_shared<MeterTap>();
+        PCM::RingBuffer<32768> pcmRing;
     };
 
     PlaybackBackend::PlaybackBackend()
@@ -231,7 +265,7 @@ namespace Rose{
             .duration = std::chrono::milliseconds(static_cast<std::int64_t>(durationSeconds * 1000.0)),
             .volume = impl->state.volume,
             .pitch = impl->state.pitch,
-            .pan = impl->state.pan
+            .pan = impl->state.pan        
         };
     }
 
@@ -306,5 +340,10 @@ namespace Rose{
         if(!impl->soundInitialized) return;
 
         ma_sound_seek_to_second(&impl->currentSound, position);
+    }
+
+    std::vector<float> PlaybackBackend::consumePcmFrames(std::size_t maxSamples){
+
+        return impl->pcmRing.populateCopy(maxSamples);
     }
 }

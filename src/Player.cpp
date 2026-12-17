@@ -54,7 +54,6 @@ namespace Rose{
 
             std::deque<PlayerCommand> pendingCommands{};
 
-
             {
                 std::unique_lock lock{mutex};
 
@@ -157,11 +156,13 @@ namespace Rose{
             }
 
             backend.update();
-
+            
+            auto frames = std::make_shared<const std::vector<float>>(backend.consumePcmFrames(2048));
             {
                 std::lock_guard lock{infoMutex};
 
                 playbackInfo = backend.getPlaybackInfo();
+                playbackInfo.pcmFrames = std::move(frames);
 
             }
         }

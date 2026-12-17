@@ -208,5 +208,7 @@ namespace Rose{
         float volume{1.0f};
         float pitch{1.0f};
         float pan{0.0f};
+        
+        std::shared_ptr<const std::vector<float>> pcmFrames;
     };
 }       
