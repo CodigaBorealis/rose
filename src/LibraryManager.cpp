@@ -1,4 +1,5 @@
 #include "roseplayer/Database/LibraryManager.hpp"
+#include "roseplayer/Core/Types.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -138,14 +139,17 @@ namespace Rose{
         
         std::unique_lock lock{mutex};
 
-        auto track = getSong(firstTrack);
-
         auto id = database.createPlaylist(name);
+        
+        if(firstTrack.id != 0 ){
 
-        if(!track) return id;
+            auto track = getSong(firstTrack);
 
-        addToPlaylist(track->id, id, 0);
+            if(!track) return id;
 
+            addToPlaylist(track->id, id, 0);
+        }
+        
         return id;
     }
 
@@ -160,7 +164,7 @@ namespace Rose{
 
         std::unique_lock lock{mutex};
 
-        auto playlist = getPlaylist(id);
+        auto playlist = getPlaylistData(id);
 
         if(!playlist) return;
 
@@ -181,7 +185,7 @@ namespace Rose{
         return database.getAllPlaylists();
     }
 
-    std::optional<Playlist> LibraryManager::getPlaylist(PlaylistID id) const{
+    std::optional<Playlist> LibraryManager::getPlaylistData(PlaylistID id) const{
 
         std::shared_lock lock{mutex};
 
@@ -258,5 +262,10 @@ namespace Rose{
         if(addedCount) *addedCount = added;
 
         return true;
+    }
+
+    std::vector<PlaylistEntry> LibraryManager::getPlaylistEntries(PlaylistID id) const{
+
+        return database.getPlaylistEntries(id);
     }
 }

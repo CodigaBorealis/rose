@@ -4,6 +4,7 @@
 #include "roseplayer/Database/LibraryManager.hpp"
 #include "roseplayer/UI/KeybindRouter.hpp"
 #include "roseplayer/UI/PlayerControls.hpp"
+#include "roseplayer/UI/PlaylistModel.hpp"
 #include "roseplayer/UI/SongListModel.hpp"
 #include "roseplayer/UI/VisualizerState.hpp"
 #include "roseplayer/Utils/StringUtils.hpp"
@@ -53,6 +54,7 @@ namespace Rose{
         std::jthread refreshThread;
 
         UI::SongListModel songList{};
+        UI::PlaylistModel playlistList{};
         UI::KeybindRouter keybinds{};
         UI::VisualizerState visualizer{};
 
@@ -61,11 +63,11 @@ namespace Rose{
 
         int selectedTab{0};
         int activeComponent{1};
+        bool showCreatePlaylistModal{false};
 
         ftxui::Component tabs;
         ftxui::Component songsScreen;
         ftxui::Component playlistsScreen;
-        ftxui::Component albumsScreen;
         ftxui::Component settingsScreen;
 
         void initializeCommands();
@@ -76,8 +78,9 @@ namespace Rose{
 
         ftxui::Component renderSongsScreen();
         ftxui::Component renderPlaylistsScreen();
-        ftxui::Component renderAlbumsScreen();
         ftxui::Component renderSettingsScreen();
+
+        ftxui::Component renderCreatePlaylistModal();
 
         ftxui::Element buildTabBar() const;
 
@@ -85,7 +88,7 @@ namespace Rose{
 
     ftxui::Element PlayerUI::Impl::buildTabBar() const{
 
-        static constexpr std::array<std::string_view, 4> tabs{"Songs", "Playlists", "Albums", "Settings"};
+        static constexpr std::array<std::string_view, 3> tabs{"Songs", "Playlists", "Settings"};
 
         ftxui::Elements tabItems;
 
@@ -130,9 +133,11 @@ namespace Rose{
 
         auto component = ftxui::CatchEvent(root, [this](ftxui::Event event){
 
+            if(showCreatePlaylistModal) return false;
+            
             if(event == ftxui::Event::Tab) {
 
-                selectedTab = (selectedTab + 1) % 4;
+                selectedTab = (selectedTab + 1) % 3;
 
                 return true;
             }
@@ -193,10 +198,9 @@ namespace Rose{
         
         impl->songsScreen = impl->renderSongsScreen();
         impl->playlistsScreen = impl->renderPlaylistsScreen();
-        impl->albumsScreen = impl->renderAlbumsScreen();
         impl->settingsScreen = impl->renderSettingsScreen();
 
-        impl->tabs = ftxui::Container::Tab({impl->songsScreen, impl->playlistsScreen, impl->albumsScreen, impl->settingsScreen}, &impl->selectedTab);
+        impl->tabs = ftxui::Container::Tab({impl->songsScreen, impl->playlistsScreen, impl->settingsScreen}, &impl->selectedTab);
 
         impl->uiThread = std::jthread([this](std::stop_token){
 
@@ -420,54 +424,106 @@ namespace Rose{
 
     ftxui::Component PlayerUI::Impl::renderPlaylistsScreen(){
 
-        auto playlistLabels = std::make_shared<std::vector<std::string>>();
+        ftxui::MenuOption playlistOptions;
 
-        //Populate playlists
+            playlistOptions.on_enter = [this]{
 
-        auto selectedPlaylist = std::make_shared<int>(0);
+                const auto selected = playlistList.selectedPlaylistIndex;
 
-        auto menu = ftxui::Menu(playlistLabels.get(),selectedPlaylist.get());
+                if(selected == static_cast<int>(playlistList.playlists.size())) showCreatePlaylistModal = true;
+                
+            };
 
-        auto container = ftxui::Container::Vertical({
-            menu
-        });
+            playlistOptions.on_change = [this]{
 
-        return ftxui::Renderer(container, [menu, playlistLabels, selectedPlaylist] {
+            const int selected = playlistList.selectedPlaylistIndex;
 
-            return ftxui::vbox({
-                ftxui::text("Playlists") | ftxui::bold,
-                ftxui::separator(),
-                menu->Render()
-                | ftxui::vscroll_indicator
-                | ftxui::frame
-                | ftxui::flex,
+                if(selected < 0 || selected >= static_cast<int>(playlistList.playlists.size())){
 
-            }) | ftxui::border | ftxui::flex;
-        });
+                    playlistList.setSongs({});
 
+                    if(running.load()) screen.Post(ftxui::Event::Custom);
+
+                    return;
+                }
+
+                const auto playlistID = playlistList.playlists[selected].id;
+
+                auto entries = library.getPlaylistEntries(playlistID);
+
+                std::unordered_map<SongID, std::size_t> songIndexById;
+
+                songIndexById.reserve(songList.songs.size());
+
+                for(std::size_t x = 0; x < songList.songs.size(); ++x){
+
+                    songIndexById.emplace(songList.songs[x].id, x);
+                }
+
+                std::vector<Song> tracks;
+                tracks.reserve(entries.size());
+
+                for(const auto& entry : entries){
+
+                    if(auto it = songIndexById.find(entry.song); it != songIndexById.end()) tracks.push_back(songList.songs[it->second]);
+                    
+                }
+
+                playlistList.setSongs(std::move(tracks));
+
+                if (running.load()) screen.Post(ftxui::Event::Custom);
+
+            };
+
+            auto playlistMenu = ftxui::Menu(&playlistList.playlistsLabels, &playlistList.selectedPlaylistIndex, playlistOptions);
+
+            auto trackMenu = ftxui::Menu(&playlistList.tracksLabels, &playlistList.selectedSongIndex);
+
+            auto leftPanel = ftxui::Renderer(playlistMenu, [playlistMenu]{
+
+                return ftxui::vbox({
+                    ftxui::text("Playlists") | ftxui::bold,
+                    ftxui::separator(),
+                    playlistMenu->Render()
+                        | ftxui::vscroll_indicator
+                        | ftxui::frame
+                        | ftxui::flex
+                }) | ftxui::border | ftxui::flex;
+            });
+
+            auto rightPanel = ftxui::Renderer(trackMenu, [trackMenu]{
+
+                return ftxui::vbox({
+                    ftxui::text("Tracks") | ftxui::bold,
+                    ftxui::separator(),
+                    trackMenu->Render()
+                        | ftxui::vscroll_indicator
+                        | ftxui::frame
+                        | ftxui::flex
+                }) | ftxui::border | ftxui::flex;
+            });
+
+            auto content = ftxui::Container::Horizontal({
+                leftPanel,
+                rightPanel
+            });
+
+            auto modal = renderCreatePlaylistModal();
+
+            return ftxui::Modal(
+                content,
+                modal,
+                &showCreatePlaylistModal
+            );
     }
-
-    ftxui::Component PlayerUI::Impl::renderAlbumsScreen(){
-
-    return ftxui::Renderer([]{
-
-            return ftxui::vbox({
-                ftxui::text("Albums") | ftxui::bold,
-                ftxui::separator(),
-                ftxui::text("Coming soon...") | ftxui::dim,
-            }) | ftxui::border | ftxui::flex;
-        });    
-    }   
 
     ftxui::Component PlayerUI::Impl::renderSettingsScreen(){
 
         return ftxui::Renderer([] {
 
             return ftxui::vbox({
-                ftxui::text("Settings") | ftxui::bold,
-                ftxui::separator(),
-                ftxui::text("Audio Settings"),
-                ftxui::text("Interface Settings"),}) | ftxui::border | ftxui::flex;
+                ftxui::text("Coming soon...") | ftxui::bold,
+            }) | ftxui::border | ftxui::flex;
         });
 
     }
@@ -535,6 +591,14 @@ namespace Rose{
 
             if(running.load()) screen.PostEvent(ftxui::Event::Custom);
         });
+
+        keybinds.bind(UI::Controls::Playlist::CREATE, [this] {
+
+            showCreatePlaylistModal = true;
+
+            if(running.load())
+                screen.PostEvent(ftxui::Event::Custom);
+        });
     }
 
     void PlayerUI::Impl::reloadSongs(){
@@ -544,5 +608,92 @@ namespace Rose{
         songList.setSongs(std::move(fetched));
 
         if(running.load()) screen.Post(ftxui::Event::Custom);
+    }
+
+    ftxui::Component PlayerUI::Impl::renderCreatePlaylistModal(){
+
+        auto songs = std::make_shared<std::vector<Song>>(library.getAllSongs());
+
+        auto playlistName = std::make_shared<std::string>();
+
+        struct SongSelection{
+
+            bool selected = false;
+        };
+
+        auto selectedSongs = std::make_shared<std::vector<SongSelection>>(songs->size());
+
+        auto songContainer = ftxui::Container::Vertical({});
+
+        for(std::size_t x = 0; x < songs->size(); ++x){
+
+            auto checkbox = ftxui::Checkbox((*songs)[x].title, &(*selectedSongs)[x].selected);
+
+            songContainer->Add(checkbox);
+        }
+
+        auto nameInput = ftxui::Input(playlistName.get(), "Playlist name");
+
+        auto createButton = ftxui::Button("Create", [this,songs, selectedSongs, playlistName]{
+
+            if(playlistName->empty()) return;
+
+            auto playlistID = library.addPlaylist(*playlistName);
+
+            for(std::size_t x = 0; x < songs->size(); ++x){
+
+                if(!(*selectedSongs)[x].selected) continue;
+
+                library.addPlaylist(*playlistName, (*songs)[x].id);
+            }
+
+            playlistList.setPlaylists(library.getAllPlaylists());
+
+            showCreatePlaylistModal = false;
+        });
+
+        auto cancelButton = ftxui::Button("Cancel", [this]{
+
+            showCreatePlaylistModal = false;
+        });
+
+        auto buttons = ftxui::Container::Horizontal({
+            
+            createButton,
+            cancelButton
+        });
+
+        auto container = ftxui::Container::Vertical({
+
+            nameInput,
+            songContainer,
+            buttons
+        });
+
+        return ftxui::Renderer(container,[=]{
+
+            return ftxui::vbox({
+                ftxui::text("Create playlist") | ftxui::bold,
+                ftxui::separator(),
+
+                ftxui::text("Name:"),
+                nameInput->Render(),
+
+                ftxui::separator(),
+                ftxui::text("Select songs:") | ftxui::bold,
+
+                songContainer->Render()
+                    | ftxui::vscroll_indicator
+                    | ftxui::frame
+                    | ftxui::flex,
+
+                ftxui::separator(),
+
+                buttons->Render()
+            })
+            | ftxui::border
+            | ftxui::size(ftxui::WIDTH, ftxui::LESS_THAN, 65)
+            | ftxui::size(ftxui::HEIGHT, ftxui::LESS_THAN, 30);
+        });
     }
 }

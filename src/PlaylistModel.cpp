@@ -1,0 +1,196 @@
+#include "roseplayer/UI/PlaylistModel.hpp"
+#include "roseplayer/Core/Types.hpp"
+#include "roseplayer/Utils/StringUtils.hpp"
+#include <cstddef>
+#include <numeric>
+#include <optional>
+#include <random>
+#include <vector>
+
+namespace Rose::UI{
+
+    void PlaylistModel::setPlaylists(std::vector<Playlist> fetched){
+
+        std::lock_guard lock{mutex};
+
+        playlists = std::move(fetched);
+        
+        playlistsDisplayOrder.reserve(playlists.size());
+        
+        std::iota(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), 0);
+
+        selectedPlaylistIndex = 0;
+
+        rebuildPlaylistsLabelsLocked();
+    }
+
+    void PlaylistModel::filter(){
+
+        std::lock_guard lock{mutex};
+
+        playlistsDisplayOrder.clear();
+
+        const auto search = Utils::toLower(searchQuery);
+
+        for(std::size_t x = 0; x < playlists.size(); x ++){
+
+            if(Utils::toLower(playlists[x].name).find(search) != std::string::npos) playlistsDisplayOrder.push_back(x);
+        }
+
+        selectedPlaylistIndex = 0;
+
+        rebuildPlaylistsLabelsLocked();
+
+    }
+
+    void PlaylistModel::sortPlaylistsAlphabetically(){
+
+        std::lock_guard lock{mutex};
+
+        if(playlists.empty() || playlistsDisplayOrder.empty()) return;
+
+        const auto currentID = playlists[playlistsDisplayOrder[selectedPlaylistIndex]].id;
+
+        std::sort(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), [this](std::size_t a, std::size_t b){
+
+            return playlists[a].name < playlists[b].name;
+        });
+
+        rebuildPlaylistsLabelsLocked();
+
+        auto it = std::find_if(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), [&](std::size_t index){
+
+            return playlists[index].id == currentID;
+        });
+
+        selectedPlaylistIndex = (it != playlistsDisplayOrder.end()) ? static_cast<int>(std::distance(playlistsDisplayOrder.begin(), it)) : 0;
+
+    }
+
+    void PlaylistModel::sortPlaylistsRandomly(){
+
+        std::lock_guard lock{mutex};
+
+        if(playlists.empty() || playlistsDisplayOrder.empty()) return;
+
+        const auto currentID = playlists[playlistsDisplayOrder[selectedPlaylistIndex]].id;
+
+        static thread_local std::mt19937 rng{std::random_device{}()};
+
+        std::shuffle(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), rng);
+
+        rebuildPlaylistsLabelsLocked();
+
+        auto it = std::find_if(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), [&](std::size_t index){
+
+            return playlists[index].id == currentID;
+        });
+
+        selectedPlaylistIndex = (it != playlistsDisplayOrder.end()) ? static_cast<int>(std::distance(playlistsDisplayOrder.begin(), it)) : 0;
+    }
+
+    void PlaylistModel::shuffle(){
+
+        std::lock_guard lock{mutex};
+
+        if(playlists.empty() || currentPlaylistTracks.empty()) return;
+
+        const auto currentTrackID = currentPlaylistTracks[tracksDisplayOrder[selectedSongIndex]].id;
+
+        static thread_local std::mt19937 rng{std::random_device{}()};
+
+        std::shuffle(currentPlaylistTracks.begin(), currentPlaylistTracks.end(), rng);
+
+        rebuildCurrentPlaylistLabelsLocked();
+
+        auto it = std::find_if(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), [&](std::size_t index){
+
+            return currentPlaylistTracks[index].id == currentTrackID;
+        });
+
+        selectedPlaylistIndex = (it != playlistsDisplayOrder.end()) ? static_cast<int>(std::distance(playlistsDisplayOrder.begin(), it)) : 0;
+
+    }
+
+    std::optional<Song> PlaylistModel::currentSong() const{
+
+        std::lock_guard lock{mutex};
+
+        if(selectedSongIndex < 0 || selectedSongIndex >= static_cast<int>(tracksDisplayOrder.size())) return std::nullopt;
+
+        return currentPlaylistTracks[tracksDisplayOrder[selectedSongIndex]];
+    }
+
+    std::optional<Playlist> PlaylistModel::currentPlaylist() const{
+
+        std::lock_guard lock{mutex};
+
+        if(selectedPlaylistIndex < 0 || selectedPlaylistIndex >= static_cast<int>(playlistsDisplayOrder.size())) return std::nullopt;
+
+        return playlists[playlistsDisplayOrder[selectedPlaylistIndex]];
+    }
+
+    std::size_t PlaylistModel::totalPlaylistCount() const{
+
+        std::lock_guard lock{mutex};
+
+        return playlists.size();
+    }
+
+    std::size_t PlaylistModel::totalTracksCount() const{
+
+        std::lock_guard lock{mutex};
+
+        auto current = currentPlaylist();
+
+        if(!current) return 0;
+
+        return currentPlaylistTracks.size();
+    }
+
+    void PlaylistModel::rebuildPlaylistsLabelsLocked(){
+
+
+        playlistsLabels.clear();
+
+        for(const auto index : playlistsDisplayOrder){
+
+            playlistsLabels.push_back(playlists[index].name);
+        }
+
+        playlistsLabels.emplace_back("+ Add playlist");
+    }
+
+    void PlaylistModel::rebuildCurrentPlaylistLabelsLocked(){
+
+        tracksLabels.clear();
+        
+        tracksLabels.reserve(tracksDisplayOrder.size());
+
+        for(std::size_t index : tracksDisplayOrder){
+
+            tracksLabels.push_back(currentPlaylistTracks[index].title);
+        }
+    }
+
+    void PlaylistModel::setSongs(std::vector<Song> fetched){
+
+        currentPlaylistTracks = std::move(fetched);
+
+        tracksLabels.clear();
+
+        tracksLabels.reserve(currentPlaylistTracks.size());
+
+        rebuildCurrentPlaylistLabelsLocked();
+
+        if(currentPlaylistTracks.empty()){
+
+            selectedSongIndex = 0;
+
+        }else if(selectedSongIndex >= static_cast<int>(tracksLabels.size())){
+
+            selectedSongIndex = static_cast<int>(tracksLabels.size()) - 1;
+        }
+    }
+
+}

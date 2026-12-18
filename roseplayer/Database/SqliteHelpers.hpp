@@ -346,6 +346,10 @@ namespace Rose::SQL{
 
         inline constexpr const char* GET_SONG_ID_IF_IT_EXISTS = "SELECT id FROM Songs WHERE title = ? COLLATE NOCASE ORDER BY id ASC LIMIT 1;";
         inline constexpr const char* GET_PLAYLIST_ID_IF_IT_EXISTS = "SELECT id FROM Playlists WHERE name = ? COLLATE NOCASE ORDER BY id ASC LIMIT 1;";
+
+        inline constexpr const char* SELECT_ALL_PLAYLIST_IDS = "SELECT id FROM Playlists ORDER BY id ASC;";
+        inline constexpr const char* GET_PLAYLIST_DATA = "SELECT id,name,artwork_id,creation_date,last_update_date FROM Playlists WHERE id = ?1;";
+        inline constexpr const char* GET_PLAYLIST_ENTRIES = "SELECT pe.id,pe.song_id,pe.position,pe.date_added,s.title,s.duration FROM PlaylistEntries AS pe INNER JOIN Songs AS s ON s.id = pe.song_id WHERE pe.playlist_id = ?1 ORDER BY pe.position ASC, pe.id ASC;";
     } 
 
     inline void check(sqlite3* db, int result){

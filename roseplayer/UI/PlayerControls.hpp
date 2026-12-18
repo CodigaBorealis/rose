@@ -29,4 +29,10 @@ namespace Rose::UI::Controls{
 
     }
 
+    namespace Playlist{
+
+        constexpr char CREATE = 'n';
+
+    }
+
 }

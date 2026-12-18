@@ -32,12 +32,13 @@ namespace Rose{
 
         std::optional<std::filesystem::path> resolveAudioPath(SongID id, std::size_t version = 0) const;
 
-        PlaylistID addPlaylist(std::string_view, SongID firstTrack);
+        PlaylistID addPlaylist(std::string_view, SongID firstTrack = {0});
         void removePlaylist(PlaylistID id);
         void updatePlaylist(PlaylistID);
         void addToPlaylist(SongID songID, PlaylistID playlistID, std::size_t index);
         std::vector<Playlist> getAllPlaylists() const;
-        std::optional<Playlist> getPlaylist(PlaylistID id) const;
+        std::optional<Playlist> getPlaylistData(PlaylistID id) const;
+        std::vector<PlaylistEntry> getPlaylistEntries(PlaylistID id) const;
         
         std::optional<SongID> getSongID(std::string_view name) const;
         std::optional<PlaylistID> getPlaylistID(std::string_view name) const;

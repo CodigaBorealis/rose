@@ -631,62 +631,51 @@ namespace Rose{
 
     std::optional<Playlist> Database::getPlaylistData(PlaylistID playlist) const{
 
-        return {};
-    }
+        SQL::Statement statement{impl->db.get(), SQL::Queries::GET_PLAYLIST_DATA};
 
-    std::optional<Album> Database::getAlbum(AlbumID album) const{
+        statement.bind(1, static_cast<std::int64_t>(playlist.id));
 
-        return {};
-
-    }
-
-    std::optional<Artwork> Database::getArtwork(ArtworkID artwork) const{
-
-        return {};
+        if(!statement.step()) return std::nullopt;
         
-    }
+        Playlist data{};
 
-    std::vector<Song> Database::getSongsByAlbum(AlbumID album) const{
+        data.id = PlaylistID{static_cast<std::uint64_t>(statement.integer(0))};
 
-        return {};
-        
-    }
+        data.name = statement.string(1);
 
-    std::vector<Song> Database::getSongsByArtist(ArtistID artist) const{
+        data.artwork = statement.isNull(2) ? std::nullopt : std::optional<ArtworkID>{ArtworkID{static_cast<std::uint64_t>(statement.integer(2))}};
 
-        return {};
-        
-    }
+        //data.creationDate = std::chrono::seconds{statement.integer(3)};
+        //data.lastUpdateDate = statement.integer(4);
 
-    std::vector<Album> Database::getAlbumsByArtist(ArtistID artist) const{
+    return data;
 
-        return {};
-        
     }
 
     std::vector<PlaylistEntry> Database::getPlaylistEntries(PlaylistID playlist) const{
 
         std::vector<PlaylistEntry> entries{};
 
-            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_PLAYLIST_ENTRIES_BY_PLAYLIST);
+        SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_PLAYLIST_ENTRIES_BY_PLAYLIST);
 
-            statement.bind(1, static_cast<std::int64_t>(playlist.id));
+        statement.bind(1, static_cast<std::int64_t>(playlist.id));
 
-            while (statement.step()){
+        while(statement.step()){
 
-                PlaylistEntry entry{};
+            PlaylistEntry entry{};
 
-                entry.song = SongID{static_cast<std::uint64_t>(statement.integer(0))};
+            entry.song = SongID{static_cast<std::uint64_t>(statement.integer(0))};
 
-                entry.position = static_cast<std::size_t>(statement.integer(1));
+            entry.position = static_cast<std::size_t>(statement.integer(1));
 
-                entry.dateAdded = std::chrono::sys_seconds{std::chrono::seconds{statement.integer(2)}};
-                entries.push_back(std::move(entry));
-            }
+            entry.dateAdded = std::chrono::sys_seconds{std::chrono::seconds{statement.integer(2)}};
 
-            return entries;
+            entries.push_back(std::move(entry));
+        }
+
+        return entries;
                 
-            }
+    }
 
     std::vector<Song> Database::getAllSongs() const{
 
@@ -727,22 +716,28 @@ namespace Rose{
 
     std::vector<Playlist> Database::getAllPlaylists() const{
 
-        return {};
-        
-    }
+        std::vector<PlaylistID> ids{};
 
-    std::vector<Album> Database::getAllAlbums() const{
+        {
+            SQL::Statement statement(impl->db.get(), SQL::Queries::SELECT_ALL_PLAYLIST_IDS);
 
-        std::vector<Album> result{};
+            while (statement.step()){
 
-        return result;
-    }
+                ids.push_back(PlaylistID{static_cast<std::uint64_t>(statement.integer(0))});
+            }
+        }
 
-    std::vector<Artwork> Database::getAllArtwork() const{
+        std::vector<Playlist> playlists{};
 
-        std::vector<Artwork> result{};
+        playlists.reserve(ids.size());
 
-        return result;
+        for(const auto& id : ids){
+
+            if(auto playlist = getPlaylistData(id)) playlists.push_back(std::move(*playlist));       
+        }
+
+        return playlists;        
+
     }
 
     ArtistID Database::getOrCreateArtist(std::string_view name){
