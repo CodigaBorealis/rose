@@ -8,8 +8,6 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio/miniaudio.h>
 
-//current implementation depends on vorbis.c
-//that should be swapped to ffmpeg on the next commit 
 namespace Rose{
 
     struct PlaybackBackend::Impl{

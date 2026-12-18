@@ -231,8 +231,8 @@ namespace Rose{
     ftxui::Component PlayerUI::Impl::renderSongsScreen(){
 
         auto menuOption = ftxui::MenuOption::Vertical();
-        
-        menuOption.on_enter = [this]{
+    
+        menuOption.on_enter = [this] {
 
             if(const auto selected = songList.currentSong()){
 
@@ -247,83 +247,86 @@ namespace Rose{
         inputOption.on_change = [this]{
 
             songList.filter();
-
-            if(running.load()) screen.PostEvent(ftxui::Event::Custom);
+            if(running.load())  screen.PostEvent(ftxui::Event::Custom);
+        
         };
-        
+
         auto searchInput = ftxui::Input(&songList.searchQuery, "Search songs...", inputOption);
-        
+
         auto menu = ftxui::Menu(&songList.labels, &songList.selectedIndex, menuOption);
 
         auto container = ftxui::Container::Tab({
+
             searchInput,
             menu
+
         }, &activeComponent);
 
-            constexpr auto seekStep = std::chrono::milliseconds{5000};
+        constexpr auto seekStep = std::chrono::milliseconds{5000};
 
-            auto screenComponent = ftxui::Renderer(container, [this, menu, searchInput]{
+        auto screenComponent = ftxui::Renderer(container, [this, menu, searchInput]{
 
-                auto info = player.info();
+        auto info = player.info();
 
-                const float volume = info.volume;
-                const float pitch = info.pitch;
-                const float pan = info.pan;
+            const float volume = info.volume;
+            const float pitch = info.pitch;
+            const float pan = info.pan;
 
-                const float pitchRatio = std::clamp((pitch - 0.1f) / 1.9f, 0.0f, 1.0f);
+            const float pitchRatio = std::clamp((pitch - 0.1f) / 1.9f, 0.0f, 1.0f);
+            const float panRatio = (pan + 1.0f) / 2.0f;
 
-                const float panRatio = (pan + 1.0f) / 2.0f;
+            const double posSec = info.position.count() / 1000.0;
+            const double durSec = info.duration.count() / 1000.0;
+            const float ratio = durSec > 0.0 ? static_cast<float>(std::clamp(posSec / durSec, 0.0, 1.0)) : 0.0f;
 
-                const double posSec = info.position.count() / 1000.0;
-                const double durSec = info.duration.count() / 1000.0;
+            const std::size_t totalSongs = songList.totalCount();
 
-                const float ratio = durSec > 0.0 ? static_cast<float>(std::clamp(posSec / durSec, 0.0, 1.0)) : 0.0f;
-                
-                const std::size_t totalSongs = songList.totalCount();
+            auto libraryPanel = ftxui::vbox({
+                ftxui::text(std::format("Library ({} tracks)", totalSongs)) | ftxui::bold,
+                ftxui::separator(),
+                searchInput->Render(),
+                ftxui::separator(),
+                totalSongs == 0 ? (ftxui::text("No songs found.") | ftxui::dim) : (menu->Render() | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex),
+            }) | ftxui::border | ftxui::flex;
 
-                auto libraryPanel = ftxui::vbox({
-                    ftxui::text(std::format("{} tracks", totalSongs)) | ftxui::bold,
-                    ftxui::separator(),
-                    searchInput->Render(),
-                    ftxui::separator(),
-                    totalSongs == 0 ? ftxui::text("No songs found.") | ftxui::dim : menu->Render() | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex,
-                }) | ftxui::border | ftxui::flex;
+            const bool isPlaying = (info.status == PlaybackStatus::Playing);
 
-                auto controlsPanel = ftxui::hbox({
+            if(info.pcmFrames && !info.pcmFrames->empty() && isPlaying) visualizer.updateFromPCM(*info.pcmFrames);
+        
 
-                    ftxui::text("[p] Pause  [r] Resume  [s] Stop [-/=] Pitch  [[/]] Pan [,/.] Volume [m] Mute [l] Reload library [space] sort [f] find [q] Quit")
+            auto playbackPanel = ftxui::vbox({
 
-                }) | ftxui::border | ftxui::flex;;
+                ftxui::text(lastPlayedTrack) | ftxui::bold,
+                ftxui::text(std::format("{} / {}", Utils::formatTime(posSec), Utils::formatTime(durSec))),
+                ftxui::gauge(ratio),
+                ftxui::text(playbackState) | ftxui::dim,
+                ftxui::separator(),
+                visualizer.render(isPlaying) | ftxui::flex,
+                ftxui::separator(),
+                ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
+                ftxui::gauge(volume),
+                ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
+                ftxui::gauge(pitchRatio),
+                ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
+                ftxui::gauge(panRatio),
+            }) | ftxui::border | ftxui::flex;
 
-                const bool isPlaying = (info.status == PlaybackStatus::Playing);
+            auto middleSplit = ftxui::hbox({
 
-                if(info.pcmFrames && !info.pcmFrames->empty() && isPlaying) visualizer.updateFromPCM(*info.pcmFrames);
+            libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
+            playbackPanel | ftxui::flex,
+            }) | ftxui::flex;
 
-                auto playbackPanel = ftxui::vbox({
+            auto controlsPanel = ftxui::hbox({
 
-                    ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
-                    ftxui::gauge(volume),
-                    ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
-                    ftxui::gauge(pitchRatio),
-                    ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
-                    ftxui::gauge(panRatio),
-                    ftxui::separator(),
-                    ftxui::text(lastPlayedTrack) | ftxui::bold,
-                    ftxui::separator(),
-                    ftxui::text(std::format("{} / {}",Utils::formatTime(posSec),Utils::formatTime(durSec))),
-                    ftxui::gauge(ratio),
-                    ftxui::text(playbackState) | ftxui::dim,
-                    ftxui::separator(),
-                    visualizer.render(isPlaying),
-            
-                    }) | ftxui::border | ftxui::flex;
+                ftxui::text("[p] Pause  [r] Resume  [s] Stop  [-/=] Pitch  [[/]] Pan  [,/.] Volume  [m] Mute  [l] Reload library  [k] sort  [f] find")
+                | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex,
+            }) | ftxui::border | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3);
 
-                    return ftxui::vbox({
-
-                        ftxui::hbox({
-                            libraryPanel | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, 50),
-                            playbackPanel | ftxui::flex,}) | ftxui::flex, controlsPanel | ftxui::flex,
-                    }) | ftxui::flex;
+            return ftxui::vbox({
+                std::move(middleSplit),
+                std::move(controlsPanel),
+            }) | ftxui::flex;
         });
 
         return ftxui::CatchEvent(screenComponent, [this, seekStep, searchInput, menu](ftxui::Event event){
@@ -331,46 +334,46 @@ namespace Rose{
             if(event == ftxui::Event::Tab) return true;
 
             if(event == ftxui::Event::Escape && songList.searching){
+                
+                songList.searching = false;
 
-                    songList.searching = false;
-                    activeComponent = 1;
+                activeComponent = 1;
 
-                    menu->TakeFocus();
+                menu->TakeFocus();
 
-                    return true;
-                }
+                return true;
+            }
 
             if(event == ftxui::Event::Character('f') && !songList.searching){
 
-                    songList.searching = true;
-                    activeComponent = 0;
+                songList.searching = true;
 
-                    searchInput->TakeFocus();
+                activeComponent = 0;
 
-                    return true;
-                }
+                searchInput->TakeFocus();
+
+                return true;
+            }
 
             if(songList.searching) return false;
 
-            //Support for special depends on the terminal, this should work on most modern terminal emulators
-            //shift + left
+            // Shift + Left / Right
             if(event == ftxui::Event::Special("\x1B[1;2D")){
 
                 const auto info = player.info();
 
-                const auto target = std::max(info.position - seekStep / 5,info.position.zero());
+                const auto target = std::max(info.position - seekStep / 5, info.position.zero());
 
                 player.seek(target);
 
                 return true;
             }
 
-            //shift + right
             if(event == ftxui::Event::Special("\x1B[1;2C")){
 
                 const auto info = player.info();
 
-                const auto target = std::min(info.position + seekStep / 5,info.duration);
+                const auto target = std::min(info.position + seekStep / 5, info.duration);
 
                 player.seek(target);
 
@@ -395,11 +398,24 @@ namespace Rose{
                 const auto target = std::min(info.position + seekStep, info.duration);
 
                 player.seek(target);
+                
+                return true;
+            }
+
+            //shift + space
+            if(event == ftxui::Event::Special("\x1B[1;2D")){
+
+                const auto info = player.info();
+
+                const auto target = std::max(info.position - seekStep / 5, info.position.zero());
+
+                player.seek(target);
 
                 return true;
             }
 
-            return false;});
+            return false;
+        });
     }
 
     ftxui::Component PlayerUI::Impl::renderPlaylistsScreen(){
@@ -410,10 +426,7 @@ namespace Rose{
 
         auto selectedPlaylist = std::make_shared<int>(0);
 
-        auto menu = ftxui::Menu(
-            playlistLabels.get(),
-            selectedPlaylist.get()
-        );
+        auto menu = ftxui::Menu(playlistLabels.get(),selectedPlaylist.get());
 
         auto container = ftxui::Container::Vertical({
             menu
@@ -512,6 +525,13 @@ namespace Rose{
         keybinds.bind(UI::Controls::Application::SORT,[this]{
 
             songList.sortSongsAlphabetically();
+
+            if(running.load()) screen.PostEvent(ftxui::Event::Custom);
+        });
+
+        keybinds.bind(UI::Controls::Application::RANDOM,[this]{
+
+            songList.sortSongsRandomly();
 
             if(running.load()) screen.PostEvent(ftxui::Event::Custom);
         });

@@ -24,7 +24,8 @@ namespace Rose::UI::Controls{
 
         constexpr char RELOAD = 'l';
         constexpr char QUIT = 'q';
-        constexpr char SORT = ' ';
+        constexpr char SORT = 'k';
+        constexpr char RANDOM = 'K';
 
     }
 

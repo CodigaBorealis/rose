@@ -23,6 +23,7 @@ namespace Rose::UI{
         void setSongs(std::vector<Song> fetched);
         void filter();
         void sortSongsAlphabetically();
+        void sortSongsRandomly();
         std::optional<Song> currentSong() const;
         std::size_t totalCount() const;
 

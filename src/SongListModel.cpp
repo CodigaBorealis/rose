@@ -1,6 +1,7 @@
 #include "roseplayer/UI/SongListModel.hpp"
 #include "roseplayer/Utils/StringUtils.hpp"
 #include <numeric>
+#include <random>
 
 namespace Rose::UI{
 
@@ -86,5 +87,28 @@ namespace Rose::UI{
 
             labels.push_back(songs[index].title);
         }
+    }
+
+    void SongListModel::sortSongsRandomly(){
+
+        std::lock_guard lock{mutex};
+
+        if(songs.empty() || displayOrder.empty()) return;
+
+        const auto currentID = songs[displayOrder[selectedIndex]].id;
+
+        static thread_local std::mt19937 rng{std::random_device{}()};
+
+        std::shuffle(displayOrder.begin(), displayOrder.end(), rng);
+
+        rebuildLabelsLocked();
+
+        auto it = std::find_if(displayOrder.begin(), displayOrder.end(), [&](std::size_t index){
+
+            return songs[index].id == currentID;
+        });
+
+        selectedIndex = (it != displayOrder.end()) ? static_cast<int>(std::distance(displayOrder.begin(), it)) : 0;
+
     }
 }
