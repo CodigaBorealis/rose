@@ -1,8 +1,8 @@
 #include "roseplayer/Metadata/MetadataReader.hpp"
 #include "roseplayer/Core/Types.hpp"
-#include <audioproperties.h>
+#include <taglib/audioproperties.h>
 #include <optional>
-#include <tag.h>
+#include <taglib/tag.h>
 #include <taglib/fileref.h>
 
 namespace Rose::Metadata{

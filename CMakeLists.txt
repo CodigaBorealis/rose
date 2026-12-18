@@ -24,8 +24,31 @@ FetchContent_Declare(
     GIT_TAG v7.0.3
 )
 FetchContent_MakeAvailable(ftxui)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-find_package(TagLib CONFIG REQUIRED)
+FetchContent_Declare(
+    taglib
+    GIT_REPOSITORY https://github.com/taglib/taglib.git
+    GIT_TAG v2.0.2
+)
+
+FetchContent_MakeAvailable(taglib)
+
+# Compatibility with TagLib target naming.
+if(TARGET tag AND NOT TARGET TagLib::tag)
+    add_library(TagLib::tag ALIAS tag)
+endif()
+
+if(TARGET TagLib::tag)
+    message(STATUS "Using TagLib::tag")
+elseif(TARGET TagLib::TagLib)
+    message(STATUS "Using TagLib::TagLib")
+else()
+    message(FATAL_ERROR "Could not find a usable TagLib CMake target")
+endif()
+
 find_package(SQLite3 REQUIRED)
 find_package(PkgConfig REQUIRED)
 
