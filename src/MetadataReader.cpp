@@ -7,17 +7,6 @@
 
 namespace Rose::Metadata{
 
-    namespace{
-        
-        std::optional<TagLib::FileRef> getRef(const std::filesystem::path &file){
-
-            TagLib::FileRef fileRef{file.c_str(), true, TagLib::AudioProperties::Average};
-
-            if(fileRef.isNull()) return std::nullopt;
-
-            return {std::move(fileRef)};
-        }
-
         void populateMetadata(ExtractedMetadata& metadata, const TagLib::Tag& tag){
 
             const std::string tagTitle = tag.title().to8Bit(true);
@@ -34,22 +23,23 @@ namespace Rose::Metadata{
 
             metadata.duration = std::chrono::milliseconds{props.lengthInMilliseconds()};
         }
-    }    
+    
 
     std::optional<ExtractedMetadata> getMetadata(const std::filesystem::path& file){
 
-        auto ref = getRef(file);
+        TagLib::FileRef ref{file.c_str(), true, TagLib::AudioProperties::Average};
 
-        if(!ref) return std::nullopt;
+        if(ref.isNull()) return std::nullopt;
 
         ExtractedMetadata metadata{};
 
         metadata.title = file.stem().string();
 
-        if(const auto* tag = ref->tag()) populateMetadata(metadata, *tag);
+        if(const auto* tag = ref.tag()) populateMetadata(metadata, *tag);
 
-        if(const auto* props = ref->audioProperties()) populateAudioProperties(metadata, *props);
+        if(const auto* props = ref.audioProperties()) populateAudioProperties(metadata, *props);
 
         return metadata;
+    
     }
 }

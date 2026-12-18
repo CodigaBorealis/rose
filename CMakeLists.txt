@@ -49,20 +49,29 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(taglib)
 
-set(BUILD_TESTING "${_rose_build_testing}" CACHE BOOL "" FORCE)
-set(BUILD_EXAMPLES "${_rose_build_examples}" CACHE BOOL "" FORCE)
-set(BUILD_SHARED_LIBS "${_rose_build_shared_libs}" CACHE BOOL "" FORCE)
-
-if(TARGET tag AND NOT TARGET TagLib::tag)
-    add_library(TagLib::tag ALIAS tag)
-elseif(TARGET TagLib::TagLib AND NOT TARGET TagLib::tag)
-    add_library(TagLib::tag ALIAS TagLib::TagLib)
-endif()
-
-if(NOT TARGET TagLib::tag)
+if(TARGET TagLib::tag)
+    set(_rose_taglib_target TagLib::tag)
+elseif(TARGET tag)
+    set(_rose_taglib_target tag)
+elseif(TARGET TagLib::TagLib)
+    set(_rose_taglib_target TagLib::TagLib)
+else()
     message(FATAL_ERROR "Could not find a usable TagLib CMake target")
 endif()
-message(STATUS "Using TagLib::tag")
+
+add_library(roseplayer_taglib INTERFACE)
+
+target_link_libraries(roseplayer_taglib
+    INTERFACE
+        ${_rose_taglib_target}
+)
+
+target_include_directories(roseplayer_taglib
+    SYSTEM INTERFACE
+        "${taglib_SOURCE_DIR}/taglib"
+)
+
+add_library(Roseplayer::TagLib ALIAS roseplayer_taglib)
 
 # --- miniaudio ---
 FetchContent_Declare(
@@ -242,7 +251,7 @@ target_link_libraries(Roseplayer
         ftxui::component
         ftxui::dom
         ftxui::screen
-        TagLib::tag
+        Roseplayer::TagLib
         ${ROSEPLAYER_SQLITE_TARGET}
         miniaudio_headers
         Roseplayer::FFmpeg
@@ -283,3 +292,5 @@ endif()
 install(TARGETS Roseplayer
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+#Please just compile ive been fixing this shit for two hours
