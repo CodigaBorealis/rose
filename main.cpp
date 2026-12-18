@@ -1,15 +1,12 @@
 #include "roseplayer/Core/App.hpp"
 
-namespace Rose{
-
-    bool bootstrap();
-}
-
 int main(){
 
-    if(!Rose::bootstrap()) return 1;
+    auto bootstrapData = Rose::bootstrap();
 
-    Rose::App app{};
+    if(!bootstrapData) return 1;
+
+    Rose::App app{*bootstrapData};
     app.initializeUserLibrary();
     return app.run();
 }

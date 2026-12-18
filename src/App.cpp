@@ -9,7 +9,7 @@ namespace Rose{
         std::size_t addedTracks{0};
         std::string error{};
 
-        if(!library.scanUserLibrary("userLib/include.txt", &addedTracks, &error)) throw std::runtime_error("Could not initialize the music library: " + error + "\n");
+        if(!library.scanUserLibrary(bootstrapData.includePathsFile(), &addedTracks, &error)) throw std::runtime_error("Could not initialize the music library: " + error + "\n");
     }
 
     int App::run(){

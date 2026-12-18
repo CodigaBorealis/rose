@@ -1,5 +1,6 @@
 #pragma once
 #include "roseplayer/Database/LibraryManager.hpp"
+#include "roseplayer/Core/Bootstrap.hpp"
 #include "roseplayer/Player/Player.hpp"
 #include "roseplayer/UI/PlayerUI.hpp"
 #include <condition_variable>
@@ -17,9 +18,10 @@ namespace Rose{
         App(App&&) = delete;
         App& operator=(App&&) = delete;
 
-        explicit App()
+        explicit App(const BootstrapData& bootstrapData)
             :
-            library("userLib/library.sql"),
+            bootstrapData(bootstrapData),
+            library(bootstrapData.databaseFile()),
             player(library),
             ui(player, library, [this]{
 
@@ -41,6 +43,7 @@ namespace Rose{
 
         void onUIClosed();
 
+        BootstrapData bootstrapData;
         LibraryManager library;
         Player player;
         PlayerUI ui;

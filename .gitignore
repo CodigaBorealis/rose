@@ -42,7 +42,8 @@
 build/
 Build/
 build-*/
-
+staging/
+build-staging/
 # CMake generated files
 CMakeFiles/
 CMakeCache.txt

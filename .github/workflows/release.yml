@@ -1,0 +1,66 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config git \
+            libtag-dev libsqlite3-dev \
+            libavformat-dev libavcodec-dev libavutil-dev \
+            libswresample-dev libswscale-dev
+
+      - name: Configure (Release)
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/staging" \
+            -DROSEPLAYER_BUNDLE_RPATH=ON \
+            -DROSEPLAYER_STATIC_LIBCPP=ON
+
+      - name: Build & Stage
+        run: |
+          cmake --build build --parallel
+          cmake --install build
+
+      - name: Bundle non-system shared libs (optional portable dir)
+        run: |
+          mkdir -p staging/lib
+          ldd staging/bin/Roseplayer | awk '/=> \// {print $3}' | sort -u | while read -r lib; do
+            case "$lib" in
+              /lib/x86_64-linux-gnu/libc.so.*|/lib/x86_64-linux-gnu/libm.so.*|/lib/x86_64-linux-gnu/libpthread.so.*|/lib/x86_64-linux-gnu/libdl.so.*|/lib/x86_64-linux-gnu/ld-linux*)
+                ;;
+              *)
+                cp -L "$lib" staging/lib/ 2>/dev/null || true
+                ;;
+            esac
+          done
+
+      - name: Package tarball
+        run: |
+          VERSION="0.1.${GITHUB_RUN_NUMBER}"
+          tar -C staging -czf "Roseplayer-linux-x86_64-v${VERSION}.tar.gz" .
+          echo "RELEASE_TAG=v${VERSION}" >> "$GITHUB_ENV"
+          echo "ASSET_PATH=Roseplayer-linux-x86_64-v${VERSION}.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Create / update GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Roseplayer ${{ env.RELEASE_TAG }}
+          body: Automated Release build from `main` (`${{ github.sha }}`).
+          files: ${{ env.ASSET_PATH }}
