@@ -32,6 +32,9 @@ jobs:
             -DROSEPLAYER_BUNDLE_RPATH=ON \
             -DROSEPLAYER_STATIC_LIBCPP=ON
 
+          # Fail fast with a clear message if FetchContent TagLib headers are missing
+          test -f "$PWD/build/_deps/taglib-src/taglib/audioproperties.h"
+
       - name: Build & Stage
         run: |
           cmake --build build --parallel
@@ -45,7 +48,7 @@ jobs:
               /lib/x86_64-linux-gnu/libc.so.*|/lib/x86_64-linux-gnu/libm.so.*|/lib/x86_64-linux-gnu/libpthread.so.*|/lib/x86_64-linux-gnu/libdl.so.*|/lib/x86_64-linux-gnu/ld-linux*)
                 ;;
               *)
-                cp -L "$lib" staging/lib/ 2>/dev/null || true
+                cp -L "$lib" staging/lib/
                 ;;
             esac
           done
@@ -53,9 +56,10 @@ jobs:
       - name: Package tarball
         run: |
           VERSION="0.1.${GITHUB_RUN_NUMBER}"
-          tar -C staging -czf "Roseplayer-linux-x86_64-v${VERSION}.tar.gz" .
+          TARBALL="Roseplayer-linux-x86_64-v${VERSION}.tar.gz"
+          tar -C staging -czf "$TARBALL" .
           echo "RELEASE_TAG=v${VERSION}" >> "$GITHUB_ENV"
-          echo "ASSET_PATH=Roseplayer-linux-x86_64-v${VERSION}.tar.gz" >> "$GITHUB_ENV"
+          echo "ASSET_PATH=${TARBALL}" >> "$GITHUB_ENV"
 
       - name: Create / update GitHub Release
         uses: softprops/action-gh-release@v3

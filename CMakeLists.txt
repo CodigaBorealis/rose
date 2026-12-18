@@ -7,6 +7,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# No C++ modules are used, so skip the module dependency scan (faster builds).
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 option(ROSEPLAYER_STATIC_LIBCPP "Link libstdc++/libgcc statically on GNU/MinGW" OFF)
 option(ROSEPLAYER_BUNDLE_RPATH "Use relative RPATH ($ORIGIN / @loader_path) for portable tarballs" ON)
 option(ROSEPLAYER_FETCH_SQLITE "Fetch SQLite amalgamation if system SQLite3 is not found" ON)
@@ -33,9 +36,15 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(ftxui)
 
 # --- TagLib (FetchContent, static) ---
-set(_rose_build_testing "${BUILD_TESTING}")
-set(_rose_build_examples "${BUILD_EXAMPLES}")
-set(_rose_build_shared_libs "${BUILD_SHARED_LIBS}")
+# Save and restore cache entries properly, including the "was unset" case.
+foreach(_opt BUILD_TESTING BUILD_EXAMPLES BUILD_SHARED_LIBS)
+    if(DEFINED CACHE{${_opt}})
+        set(_rose_saved_${_opt} "${${_opt}}")
+        set(_rose_had_${_opt} TRUE)
+    else()
+        set(_rose_had_${_opt} FALSE)
+    endif()
+endforeach()
 
 set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -49,9 +58,18 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(taglib)
 
-set(BUILD_TESTING "${_rose_build_testing}" CACHE BOOL "" FORCE)
-set(BUILD_EXAMPLES "${_rose_build_examples}" CACHE BOOL "" FORCE)
-set(BUILD_SHARED_LIBS "${_rose_build_shared_libs}" CACHE BOOL "" FORCE)
+foreach(_opt BUILD_TESTING BUILD_EXAMPLES BUILD_SHARED_LIBS)
+    if(_rose_had_${_opt})
+        set(${_opt} "${_rose_saved_${_opt}}" CACHE BOOL "" FORCE)
+    else()
+        unset(${_opt} CACHE)
+    endif()
+endforeach()
+
+FetchContent_GetProperties(taglib
+    SOURCE_DIR _rose_taglib_src_dir
+    BINARY_DIR _rose_taglib_bin_dir
+)
 
 if(TARGET TagLib::tag)
     set(_rose_taglib_target TagLib::tag)
@@ -63,13 +81,37 @@ else()
     message(FATAL_ERROR "Could not find a usable TagLib CMake target")
 endif()
 
+# TagLib's sources are scattered across subdirectories (toolkit/, mpeg/, ape/, ...),
+# and its headers include each other by bare name ("tstring.h", "taglib_export.h").
+# An installed TagLib puts everything flat under <include>/taglib/, which is what
+# `#include <taglib/tag.h>` expects. Mirror that layout in the build tree so the
+# same includes work for FetchContent builds and system installs alike.
+set(ROSEPLAYER_TAGLIB_INCLUDE_ROOT "${CMAKE_CURRENT_BINARY_DIR}/_deps/taglib-compat")
+set(_rose_taglib_flat_dir "${ROSEPLAYER_TAGLIB_INCLUDE_ROOT}/taglib")
+file(MAKE_DIRECTORY "${_rose_taglib_flat_dir}")
+
+file(GLOB_RECURSE _rose_taglib_headers
+    "${_rose_taglib_src_dir}/taglib/*.h"
+    "${_rose_taglib_src_dir}/taglib/*.tcc"
+)
+foreach(_hdr IN LISTS _rose_taglib_headers)
+    file(COPY "${_hdr}" DESTINATION "${_rose_taglib_flat_dir}")
+endforeach()
+
 add_library(roseplayer_taglib INTERFACE)
-target_link_libraries(roseplayer_taglib
-    INTERFACE
-        ${_rose_taglib_target}
+target_link_libraries(roseplayer_taglib INTERFACE ${_rose_taglib_target})
+target_include_directories(roseplayer_taglib
+    SYSTEM INTERFACE
+        # <taglib/tag.h>, <taglib/fileref.h>, ... (flat copy of source headers)
+        "${ROSEPLAYER_TAGLIB_INCLUDE_ROOT}"
+        # bare "tag.h" style includes, if you prefer them
+        "${_rose_taglib_flat_dir}"
+        # generated headers (taglib_config.h) live in the build tree
+        "${_rose_taglib_bin_dir}"
+        "${_rose_taglib_bin_dir}/taglib"
 )
 
-add_library(Roseplayer::TagLib ALIAS ${_rose_taglib_target})
+add_library(Roseplayer::TagLib ALIAS roseplayer_taglib)
 
 # --- miniaudio ---
 FetchContent_Declare(
@@ -101,7 +143,9 @@ endif()
 
 # --- SQLite3 ---
 find_package(SQLite3 QUIET)
-if(TARGET SQLite::SQLite3)
+if(TARGET SQLite3::SQLite3)
+    set(ROSEPLAYER_SQLITE_TARGET SQLite3::SQLite3)
+elseif(TARGET SQLite::SQLite3)
     set(ROSEPLAYER_SQLITE_TARGET SQLite::SQLite3)
 elseif(ROSEPLAYER_FETCH_SQLITE)
     FetchContent_Declare(
@@ -116,8 +160,8 @@ elseif(ROSEPLAYER_FETCH_SQLITE)
     if(UNIX AND NOT APPLE)
         target_link_libraries(rose_sqlite3 PRIVATE pthread dl m)
     endif()
-    add_library(SQLite::SQLite3 ALIAS rose_sqlite3)
-    set(ROSEPLAYER_SQLITE_TARGET SQLite::SQLite3)
+    add_library(SQLite3::SQLite3 ALIAS rose_sqlite3)
+    set(ROSEPLAYER_SQLITE_TARGET SQLite3::SQLite3)
 else()
     message(FATAL_ERROR "SQLite3 not found. Install SQLite3 or enable ROSEPLAYER_FETCH_SQLITE.")
 endif()
@@ -249,6 +293,10 @@ target_link_libraries(Roseplayer
         Roseplayer::FFmpeg
 )
 
+if(TARGET ${_rose_taglib_target})
+    add_dependencies(Roseplayer ${_rose_taglib_target})
+endif()
+
 target_include_directories(Roseplayer
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -284,5 +332,4 @@ endif()
 install(TARGETS Roseplayer
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
-
-#PLEASE IM BEGGING WHY DOES IT NOT WORK IN THE WORKFLWO
+#I SWEAR PLEASE JUST WORK ON THE WORKFLOW
