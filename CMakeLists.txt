@@ -32,7 +32,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(ftxui)
 
-# --- TagLib ---
+# --- TagLib (FetchContent, static) ---
 set(_rose_build_testing "${BUILD_TESTING}")
 set(_rose_build_examples "${BUILD_EXAMPLES}")
 set(_rose_build_shared_libs "${BUILD_SHARED_LIBS}")
@@ -49,6 +49,10 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(taglib)
 
+set(BUILD_TESTING "${_rose_build_testing}" CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES "${_rose_build_examples}" CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS "${_rose_build_shared_libs}" CACHE BOOL "" FORCE)
+
 if(TARGET TagLib::tag)
     set(_rose_taglib_target TagLib::tag)
 elseif(TARGET tag)
@@ -60,18 +64,12 @@ else()
 endif()
 
 add_library(roseplayer_taglib INTERFACE)
-
 target_link_libraries(roseplayer_taglib
     INTERFACE
         ${_rose_taglib_target}
 )
 
-target_include_directories(roseplayer_taglib
-    SYSTEM INTERFACE
-        "${taglib_SOURCE_DIR}/taglib"
-)
-
-add_library(Roseplayer::TagLib ALIAS roseplayer_taglib)
+add_library(Roseplayer::TagLib ALIAS ${_rose_taglib_target})
 
 # --- miniaudio ---
 FetchContent_Declare(
@@ -106,7 +104,6 @@ find_package(SQLite3 QUIET)
 if(TARGET SQLite::SQLite3)
     set(ROSEPLAYER_SQLITE_TARGET SQLite::SQLite3)
 elseif(ROSEPLAYER_FETCH_SQLITE)
-    # Mirror of SQLite amalgamation (or point to your own mirror/fork if needed)
     FetchContent_Declare(
         sqlite3_amalgamation
         URL https://www.sqlite.org/2025/sqlite-amalgamation-3490100.zip
@@ -126,7 +123,8 @@ else()
 endif()
 
 # --- FFmpeg (PkgConfig -> Find* -> optional FetchContent archive) ---
-add_library(Roseplayer::FFmpeg INTERFACE IMPORTED)
+add_library(roseplayer_ffmpeg INTERFACE)
+add_library(Roseplayer::FFmpeg ALIAS roseplayer_ffmpeg)
 
 set(_ffmpeg_found FALSE)
 set(_ffmpeg_components avformat avcodec avutil swresample swscale)
@@ -135,9 +133,7 @@ find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
     pkg_check_modules(FFMPEG QUIET IMPORTED_TARGET ${_ffmpeg_components})
     if(FFMPEG_FOUND)
-        set_target_properties(Roseplayer::FFmpeg PROPERTIES
-            INTERFACE_LINK_LIBRARIES PkgConfig::FFMPEG
-        )
+        target_link_libraries(roseplayer_ffmpeg INTERFACE PkgConfig::FFMPEG)
         set(_ffmpeg_found TRUE)
     endif()
 endif()
@@ -160,10 +156,8 @@ if(NOT _ffmpeg_found)
 
     if(_ffmpeg_all_ok)
         list(REMOVE_DUPLICATES _ffmpeg_inc_dirs)
-        set_target_properties(Roseplayer::FFmpeg PROPERTIES
-            INTERFACE_INCLUDE_DIRECTORIES "${_ffmpeg_inc_dirs}"
-            INTERFACE_LINK_LIBRARIES "${_ffmpeg_libs}"
-        )
+        target_include_directories(roseplayer_ffmpeg SYSTEM INTERFACE ${_ffmpeg_inc_dirs})
+        target_link_libraries(roseplayer_ffmpeg INTERFACE ${_ffmpeg_libs})
         set(_ffmpeg_found TRUE)
     endif()
 endif()
@@ -213,10 +207,8 @@ if(NOT _ffmpeg_found AND ROSEPLAYER_FETCH_FFMPEG)
     endforeach()
 
     list(REMOVE_DUPLICATES _ffmpeg_inc_dirs)
-    set_target_properties(Roseplayer::FFmpeg PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${_ffmpeg_inc_dirs}"
-        INTERFACE_LINK_LIBRARIES "${_ffmpeg_libs}"
-    )
+    target_include_directories(roseplayer_ffmpeg SYSTEM INTERFACE ${_ffmpeg_inc_dirs})
+    target_link_libraries(roseplayer_ffmpeg INTERFACE ${_ffmpeg_libs})
     set(_ffmpeg_found TRUE)
 endif()
 
@@ -293,4 +285,4 @@ install(TARGETS Roseplayer
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-#Please just compile ive been fixing this shit for two hours
+#PLEASE IM BEGGING WHY DOES IT NOT WORK IN THE WORKFLWO
