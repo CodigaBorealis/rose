@@ -19,7 +19,9 @@
 #include <format>
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/color.hpp>
+#include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 #include <functional>
@@ -65,6 +67,7 @@ namespace Rose{
         int activeComponent{1};
         bool showCreatePlaylistModal{false};
 
+        ftxui::Component modal;
         ftxui::Component tabs;
         ftxui::Component songsScreen;
         ftxui::Component playlistsScreen;
@@ -508,7 +511,7 @@ namespace Rose{
                 rightPanel
             });
 
-            auto modal = renderCreatePlaylistModal();
+            modal = renderCreatePlaylistModal();
 
             return ftxui::Modal(
                 content,
@@ -637,18 +640,21 @@ namespace Rose{
         auto createButton = ftxui::Button("Create", [this,songs, selectedSongs, playlistName]{
 
             if(playlistName->empty()) return;
-
+            
             auto playlistID = library.addPlaylist(*playlistName);
 
-            for(std::size_t x = 0; x < songs->size(); ++x){
+/*
+            std::size_t index = 0;
+
+            for(std::size_t x = 0; x < songs->size(); x++){
 
                 if(!(*selectedSongs)[x].selected) continue;
 
-                library.addPlaylist(*playlistName, (*songs)[x].id);
+                //library.addToPlaylist((*songs)[x].id, playlistID, index++);
             }
 
-            playlistList.setPlaylists(library.getAllPlaylists());
-
+            //playlistList.setPlaylists(library.getAllPlaylists());
+*/
             showCreatePlaylistModal = false;
         });
 

@@ -262,7 +262,7 @@ namespace Rose{
 
     PlaylistID Database::createPlaylist(std::string_view name){
 
-        SQL::Statement statement(impl->db.get(), SQL::Queries::DELETE_ONE_PLAYLIST);
+        SQL::Statement statement(impl->db.get(), SQL::Queries::INSERT_ONE_PLAYLIST);
 
             const auto now = nowTimestamp();
 

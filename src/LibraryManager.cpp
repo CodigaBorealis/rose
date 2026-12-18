@@ -103,11 +103,7 @@ namespace Rose{
 
         std::unique_lock lock{mutex};
 
-        auto song = getSong(id);
-
-        if(!song) return;
-
-        database.updateSong(*song);
+        if(auto song = database.getSongData(id)) database.updateSong(*song);
     }
 
     std::optional<Song> LibraryManager::getSong(SongID id) const{
@@ -143,11 +139,7 @@ namespace Rose{
         
         if(firstTrack.id != 0 ){
 
-            auto track = getSong(firstTrack);
-
-            if(!track) return id;
-
-            addToPlaylist(track->id, id, 0);
+            if(auto track = database.getSongData(firstTrack)) database.addSongToPlaylist(track->id, id, 0);
         }
         
         return id;
@@ -164,11 +156,7 @@ namespace Rose{
 
         std::unique_lock lock{mutex};
 
-        auto playlist = getPlaylistData(id);
-
-        if(!playlist) return;
-
-        database.updatePlaylist(*playlist);
+        if(auto playlist = database.getPlaylistData(id)) database.updatePlaylist(*playlist);
     }
 
     void LibraryManager::addToPlaylist(SongID songID, PlaylistID playlistID, std::size_t index){
