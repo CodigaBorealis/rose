@@ -77,6 +77,7 @@ namespace Rose{
         void runUILoop();
         void requestStop();
         void reloadSongs();
+        void reloadPlaylists();
         void notifyAppClose();
 
         ftxui::Component renderSongsScreen();
@@ -88,6 +89,16 @@ namespace Rose{
         ftxui::Element buildTabBar() const;
 
     };
+
+
+    void PlayerUI::Impl::reloadPlaylists(){
+
+        auto fetched = library.getAllPlaylists();
+
+        playlistList.setPlaylists(std::move(fetched));
+
+        if(running.load()) screen.Post(ftxui::Event::Custom);
+    }
 
     ftxui::Element PlayerUI::Impl::buildTabBar() const{
 
@@ -141,6 +152,10 @@ namespace Rose{
             if(event == ftxui::Event::Tab) {
 
                 selectedTab = (selectedTab + 1) % 3;
+
+                if(selectedTab == 0) reloadSongs();
+
+                if(selectedTab == 1) reloadPlaylists();
 
                 return true;
             }
@@ -196,6 +211,7 @@ namespace Rose{
         if(impl->running.exchange(true)) return;
 
         impl->reloadSongs();
+        impl->reloadPlaylists();
 
         impl->initializeCommands();
         
@@ -326,7 +342,7 @@ namespace Rose{
 
             auto controlsPanel = ftxui::hbox({
 
-                ftxui::text("[p] Pause  [r] Resume  [s] Stop  [-/=] Pitch  [[/]] Pan  [,/.] Volume  [m] Mute  [l] Reload library  [k] sort  [f] find")
+                ftxui::text("[p] Pause  [r] Resume  [s] Stop  [-/=] Pitch  [[/]] Pan  [,/.] Volume  [m] Mute  [k] sort  [f] find")
                 | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex,
             }) | ftxui::border | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3);
 
@@ -434,6 +450,8 @@ namespace Rose{
                 const auto selected = playlistList.selectedPlaylistIndex;
 
                 if(selected == static_cast<int>(playlistList.playlists.size())) showCreatePlaylistModal = true;
+
+                
                 
             };
 
@@ -464,14 +482,15 @@ namespace Rose{
                 }
 
                 std::vector<Song> tracks;
+
                 tracks.reserve(entries.size());
 
                 for(const auto& entry : entries){
 
                     if(auto it = songIndexById.find(entry.song); it != songIndexById.end()) tracks.push_back(songList.songs[it->second]);
-                    
-                }
 
+                }
+                
                 playlistList.setSongs(std::move(tracks));
 
                 if (running.load()) screen.Post(ftxui::Event::Custom);
@@ -577,8 +596,6 @@ namespace Rose{
 
         keybinds.bind(UI::Controls::Audio::MUTE, [this]{player.decreaseVolume(1000.0f);});
 
-        keybinds.bind(UI::Controls::Application::RELOAD, [this]{reloadSongs();});
-
         keybinds.bind(UI::Controls::Application::QUIT, [this]{requestStop();});
 
         keybinds.bind(UI::Controls::Application::SORT,[this]{
@@ -643,18 +660,17 @@ namespace Rose{
             
             auto playlistID = library.addPlaylist(*playlistName);
 
-/*
             std::size_t index = 0;
 
             for(std::size_t x = 0; x < songs->size(); x++){
 
                 if(!(*selectedSongs)[x].selected) continue;
 
-                //library.addToPlaylist((*songs)[x].id, playlistID, index++);
+                library.addToPlaylist((*songs)[x].id, playlistID, index++);
             }
 
-            //playlistList.setPlaylists(library.getAllPlaylists());
-*/
+            playlistList.setPlaylists(library.getAllPlaylists());
+
             showCreatePlaylistModal = false;
         });
 

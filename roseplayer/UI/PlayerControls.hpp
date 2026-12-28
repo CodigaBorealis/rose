@@ -22,7 +22,6 @@ namespace Rose::UI::Controls{
 
     namespace Application{
 
-        constexpr char RELOAD = 'l';
         constexpr char QUIT = 'q';
         constexpr char SORT = 'k';
         constexpr char RANDOM = 'K';

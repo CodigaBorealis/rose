@@ -15,7 +15,7 @@ namespace Rose::UI{
 
         playlists = std::move(fetched);
         
-        playlistsDisplayOrder.reserve(playlists.size());
+        playlistsDisplayOrder.resize(playlists.size());
         
         std::iota(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), 0);
 
@@ -158,7 +158,7 @@ namespace Rose::UI{
             playlistsLabels.push_back(playlists[index].name);
         }
 
-        playlistsLabels.emplace_back("+ Add playlist");
+        playlistsLabels.emplace_back("---Add a new playlist---");
     }
 
     void PlaylistModel::rebuildCurrentPlaylistLabelsLocked(){
@@ -167,19 +167,24 @@ namespace Rose::UI{
         
         tracksLabels.reserve(tracksDisplayOrder.size());
 
-        for(std::size_t index : tracksDisplayOrder){
+        std::size_t trackNumber{1};
 
-            tracksLabels.push_back(currentPlaylistTracks[index].title);
+        for(std::size_t x = 0; x < tracksDisplayOrder.size(); x ++){
+
+            tracksLabels.push_back(std::format("{}: {}", std::to_string(x + 1), currentPlaylistTracks[x].title));
+
         }
     }
 
     void PlaylistModel::setSongs(std::vector<Song> fetched){
 
+        std::lock_guard lock{mutex};
+
         currentPlaylistTracks = std::move(fetched);
 
-        tracksLabels.clear();
-
-        tracksLabels.reserve(currentPlaylistTracks.size());
+        tracksDisplayOrder.resize(currentPlaylistTracks.size());
+        
+        std::iota(tracksDisplayOrder.begin(), tracksDisplayOrder.end(), 0);
 
         rebuildCurrentPlaylistLabelsLocked();
 
@@ -187,7 +192,7 @@ namespace Rose::UI{
 
             selectedSongIndex = 0;
 
-        }else if(selectedSongIndex >= static_cast<int>(tracksLabels.size())){
+        }else if (selectedSongIndex >= static_cast<int>(tracksLabels.size())){
 
             selectedSongIndex = static_cast<int>(tracksLabels.size()) - 1;
         }
