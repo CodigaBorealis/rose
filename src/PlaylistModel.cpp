@@ -47,8 +47,10 @@ namespace Rose::UI{
 
         std::lock_guard lock{mutex};
 
-        if(playlists.empty() || playlistsDisplayOrder.empty()) return;
+        if(playlistsDisplayOrder.empty()) return;
 
+        if(selectedPlaylistIndex < 0 || selectedPlaylistIndex >= static_cast<int>(playlistsDisplayOrder.size())) selectedPlaylistIndex = 0;
+            
         const auto currentID = playlists[playlistsDisplayOrder[selectedPlaylistIndex]].id;
 
         std::sort(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), [this](std::size_t a, std::size_t b){
@@ -63,16 +65,17 @@ namespace Rose::UI{
             return playlists[index].id == currentID;
         });
 
-        selectedPlaylistIndex = (it != playlistsDisplayOrder.end()) ? static_cast<int>(std::distance(playlistsDisplayOrder.begin(), it)) : 0;
-
+        selectedPlaylistIndex = static_cast<int>(std::distance(playlistsDisplayOrder.begin(), it));
     }
 
     void PlaylistModel::sortPlaylistsRandomly(){
 
         std::lock_guard lock{mutex};
 
-        if(playlists.empty() || playlistsDisplayOrder.empty()) return;
+        if(playlistsDisplayOrder.empty()) return;
 
+        if(selectedPlaylistIndex < 0 || selectedPlaylistIndex >= static_cast<int>(playlistsDisplayOrder.size())) selectedPlaylistIndex = 0;
+        
         const auto currentID = playlists[playlistsDisplayOrder[selectedPlaylistIndex]].id;
 
         static thread_local std::mt19937 rng{std::random_device{}()};
@@ -93,22 +96,22 @@ namespace Rose::UI{
 
         std::lock_guard lock{mutex};
 
-        if(playlists.empty() || currentPlaylistTracks.empty()) return;
+        if(tracksDisplayOrder.empty()) return;
 
         const auto currentTrackID = currentPlaylistTracks[tracksDisplayOrder[selectedSongIndex]].id;
 
         static thread_local std::mt19937 rng{std::random_device{}()};
 
-        std::shuffle(currentPlaylistTracks.begin(), currentPlaylistTracks.end(), rng);
+        std::shuffle(tracksDisplayOrder.begin(), tracksDisplayOrder.end(),rng);
 
-        rebuildCurrentPlaylistLabelsLocked();
-
-        auto it = std::find_if(playlistsDisplayOrder.begin(), playlistsDisplayOrder.end(), [&](std::size_t index){
+        auto it = std::find_if(tracksDisplayOrder.begin(), tracksDisplayOrder.end(), [&](std::size_t index){
 
             return currentPlaylistTracks[index].id == currentTrackID;
         });
 
-        selectedPlaylistIndex = (it != playlistsDisplayOrder.end()) ? static_cast<int>(std::distance(playlistsDisplayOrder.begin(), it)) : 0;
+        selectedSongIndex = static_cast<int>(std::distance(tracksDisplayOrder.begin(), it));
+
+        rebuildCurrentPlaylistLabelsLocked();
 
     }
 
@@ -118,7 +121,9 @@ namespace Rose::UI{
 
         if(selectedSongIndex < 0 || selectedSongIndex >= static_cast<int>(tracksDisplayOrder.size())) return std::nullopt;
 
-        return currentPlaylistTracks[tracksDisplayOrder[selectedSongIndex]];
+        const auto index = tracksDisplayOrder[selectedSongIndex];
+
+        return currentPlaylistTracks[index];
     }
 
     std::optional<Playlist> PlaylistModel::currentPlaylist() const{
@@ -127,7 +132,9 @@ namespace Rose::UI{
 
         if(selectedPlaylistIndex < 0 || selectedPlaylistIndex >= static_cast<int>(playlistsDisplayOrder.size())) return std::nullopt;
 
-        return playlists[playlistsDisplayOrder[selectedPlaylistIndex]];
+        const auto index = playlistsDisplayOrder[selectedPlaylistIndex];
+
+        return playlists[index];
     }
 
     std::size_t PlaylistModel::totalPlaylistCount() const{
@@ -140,10 +147,6 @@ namespace Rose::UI{
     std::size_t PlaylistModel::totalTracksCount() const{
 
         std::lock_guard lock{mutex};
-
-        auto current = currentPlaylist();
-
-        if(!current) return 0;
 
         return currentPlaylistTracks.size();
     }
@@ -171,7 +174,9 @@ namespace Rose::UI{
 
         for(std::size_t x = 0; x < tracksDisplayOrder.size(); x ++){
 
-            tracksLabels.push_back(std::format("{}: {}", std::to_string(x + 1), currentPlaylistTracks[x].title));
+            const auto songIndex = tracksDisplayOrder[x];
+
+            tracksLabels.push_back(std::format("{}: {}", std::to_string(x + 1), currentPlaylistTracks[songIndex].title));
 
         }
     }

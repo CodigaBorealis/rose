@@ -47,7 +47,7 @@ namespace Rose{
 
         UI::KeybindRouter globalBinds{};
         UI::SongSubsystem songsScreen{library, player, screen};
-        UI::PlaylistSubsystem playlistScreen{library, screen};
+        UI::PlaylistSubsystem playlistScreen{player, library, screen};
 
         int selectedTab{0};
 

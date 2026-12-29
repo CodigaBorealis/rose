@@ -1,5 +1,6 @@
 #include "roseplayer/UI/PlaylistSubsystem.hpp"
 #include "roseplayer/Database/LibraryManager.hpp"
+#include "roseplayer/Player/Player.hpp"
 #include "roseplayer/UI/PlayerControls.hpp"
 #include "roseplayer/UI/SongListModel.hpp"
 #include <ftxui/component/component.hpp>
@@ -10,6 +11,8 @@ namespace Rose::UI{
     void PlaylistSubsystem::buildScreen(){
 
         ftxui::MenuOption playlistOptions;
+        
+        ftxui::MenuOption trackOptions;
 
         playlistOptions.on_enter = [this]{
 
@@ -23,8 +26,10 @@ namespace Rose::UI{
             }
 
             if(selected < 0 || selected >= static_cast<int>(playlistList.playlists.size())) return;
-
+            
             const auto playlistID = playlistList.playlists[selected].id;
+            
+            currentPlaylist = playlistList.playlists[selected].name;
 
             auto entries = library.getPlaylistEntries(playlistID);
 
@@ -55,23 +60,18 @@ namespace Rose::UI{
             
         };
 
-        playlistOptions.on_change = [this]{
+        trackOptions.on_enter = [this]{
 
-            const int selected = playlistList.selectedPlaylistIndex;
+            auto song = playlistList.currentSong();
 
-            if(selected < 0 || selected >= static_cast<int>(playlistList.playlists.size())){
+            if(!song) return;
 
-                playlistList.setSongs({});
-
-                screen.Post(ftxui::Event::Custom);
-
-                return;
-            }
-        };
+            player.playTrack(song->id);
+        };  
 
         playlistMenu = ftxui::Menu(&playlistList.playlistsLabels, &playlistList.selectedPlaylistIndex, playlistOptions);
 
-        trackMenu = ftxui::Menu(&playlistList.tracksLabels, &playlistList.selectedSongIndex);
+        trackMenu = ftxui::Menu(&playlistList.tracksLabels, &playlistList.selectedSongIndex, trackOptions);
 
         leftPanel = ftxui::Renderer(playlistMenu, [this] {
 
@@ -88,7 +88,7 @@ namespace Rose::UI{
         rightPanel = ftxui::Renderer(trackMenu, [this] {
 
             return ftxui::vbox({
-                ftxui::text("Tracks") | ftxui::bold,
+                ftxui::text(currentPlaylist) | ftxui::bold,
                 ftxui::separator(),
                 trackMenu->Render()
                     | ftxui::vscroll_indicator
@@ -98,8 +98,8 @@ namespace Rose::UI{
         });
 
         content = ftxui::Container::Horizontal({
-            leftPanel,
-            rightPanel
+            leftPanel | ftxui::flex,
+            rightPanel | ftxui::flex
         });
 
         buildModal();
@@ -166,8 +166,8 @@ namespace Rose::UI{
 
             if(playlistName->empty()) return;
             
-            auto playlistID = library.addPlaylist(*playlistName);
-
+            const auto playlistID = library.addPlaylist(*playlistName);
+            
             std::size_t index = 0;
 
             for(std::size_t x = 0; x < songs->size(); x++){
@@ -236,9 +236,13 @@ namespace Rose::UI{
 
     void PlaylistSubsystem::reload(){
 
-        auto fetched = library.getAllPlaylists();
+        auto playlists = library.getAllPlaylists();
 
-        playlistList.setPlaylists(std::move(fetched));
+        playlistList.setPlaylists(std::move(playlists));
+
+        auto songs = library.getAllSongs();
+
+        songList.setSongs(std::move(songs));
 
         screen.PostEvent(ftxui::Event::Custom);
     }

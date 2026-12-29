@@ -7,16 +7,18 @@
 namespace Rose{
 
     class LibraryManager;
-
+    class Player;
 }
+
 namespace Rose::UI{
     
     class PlaylistSubsystem{
 
         public:
         
-        PlaylistSubsystem(LibraryManager& library, ftxui::ScreenInteractive& screen)
+        PlaylistSubsystem(Player& player, LibraryManager& library, ftxui::ScreenInteractive& screen)
             :
+            player(player),
             library(library),
             screen(screen)
             {}
@@ -31,6 +33,7 @@ namespace Rose::UI{
         void buildScreen();
         void buildModal();
         
+        Player& player;
         LibraryManager& library;
         SongListModel songList{};
 
@@ -47,6 +50,8 @@ namespace Rose::UI{
         ftxui::Component modal;
 
         bool showCreatePlaylistModal{false};
+
+        std::string currentPlaylist{"Tracks"};
 
     };
 
