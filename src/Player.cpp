@@ -73,7 +73,11 @@ namespace Rose{
 
                 case PlayerCommandType::Play:
 
-                    if(decoder.open(command.filepath)) backend.playTrack(decoder);
+                    if(!backend.isCurrentTrack(command.filepath)){
+
+
+                        if(decoder.open(command.filepath)) backend.playTrack(decoder);
+                    }
 
                     break;
 

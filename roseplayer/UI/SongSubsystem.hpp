@@ -4,7 +4,6 @@
 #include <ftxui/component/app.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
-#include <vector>
 
 namespace Rose{
 
@@ -27,8 +26,6 @@ namespace Rose::UI{
 
         void initialize();
         void reload();
-        void sortAlphabetically();
-        void sortRandomly();
         const ftxui::Component& render() const;
         SongListModel& model() noexcept;
 

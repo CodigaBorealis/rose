@@ -15,7 +15,7 @@ namespace Rose::UI::Controls{
             constexpr char PAN_LEFT = '[';
             constexpr char PAN_RIGHT = ']';
             constexpr char SORT_ALPHABETICALLY = 'k';
-            constexpr char SORT_RANDOMLY = 'K';
+            constexpr char SORT_RANDOMLY = 'l';
             constexpr char SEARCH = 'f';
             
             constexpr const char* SEEK_LEFT = "\x1B[1;2D";

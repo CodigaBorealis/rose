@@ -59,6 +59,7 @@ namespace Rose{
         void requestStop();
         void notifyAppClose();
         bool handleEvent(ftxui::Event event);
+        bool isInputBlocked();
 
         ftxui::Component renderSettingsScreen();
 
@@ -68,27 +69,36 @@ namespace Rose{
 
     };
 
+    bool PlayerUI::Impl::isInputBlocked(){
+
+        return songsScreen.model().searching;
+    }
+
     bool PlayerUI::Impl::handleEvent(ftxui::Event event){
 
-            if (event == ftxui::Event::Tab){
+        if(isInputBlocked()) return false;
+        
+        if(event == ftxui::Event::Tab){
 
-                selectedTab = (selectedTab + 1) % TAB_COUNT;
+            selectedTab = (selectedTab + 1) % TAB_COUNT;     
 
-                if(selectedTab == 0){
+            switch(selectedTab){
 
+                case 0:
+                
                     songsScreen.reload();
-                    return true;
-                }
+                    break;
+            
+                case 1:
 
-                if(selectedTab == 1){
-                            
                     playlistScreen.reload();
+                    break;
+            }
 
-                    return true;
-                }
+            return true;
         }
 
-        return globalBinds.dispatch(event, songsScreen.model().searching);
+        return globalBinds.dispatch(event, false);
 
     }
 

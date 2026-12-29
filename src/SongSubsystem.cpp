@@ -6,7 +6,6 @@
 #include "roseplayer/Database/LibraryManager.hpp"
 #include <ftxui/component/event.hpp>
 
-
 namespace Rose::UI{
 
     void SongSubsystem::buildScreen(){
@@ -18,8 +17,9 @@ namespace Rose::UI{
             if(const auto selected = songList.currentSong()){
 
                 lastPlayedTrack = selected->title;
-                playbackState = "Now Playing";
+                playbackState = "Playing";
                 player.playTrack(selected->id);
+
             }
         };
 
@@ -74,7 +74,6 @@ namespace Rose::UI{
 
             if(info.pcmFrames && !info.pcmFrames->empty() && isPlaying) visualizer.updateFromPCM(*info.pcmFrames);
         
-
             auto playbackPanel = ftxui::vbox({
 
                 ftxui::text(lastPlayedTrack) | ftxui::bold,
@@ -112,39 +111,38 @@ namespace Rose::UI{
 
         screenComponent = ftxui::CatchEvent(screenComponent, [this, seekStep, searchInput, menu](ftxui::Event event){
 
-            if(event == ftxui::Event::Character(Controls::SongScreen::PAUSE)){
+            if(event == ftxui::Event::Escape && songList.searching){
 
-                player.pause();
+                    songList.searching = false;
+                    activeComponent = 1;
+                    menu->TakeFocus();
+                    return true;
+                }
 
-                playbackState = "Paused";
+                if(songList.searching) return false;
+                
+                if(event == ftxui::Event::Character(Controls::SongScreen::SEARCH)){
 
-                return true;
-            }
+                    songList.searching = true;
+                    activeComponent = 0;
+                    searchInput->TakeFocus();
+                    return true;
+                }
 
-            if(event == ftxui::Event::Character(Controls::SongScreen::RESUME)){
+                if(event == ftxui::Event::Tab) return true;
+                
+                if (event == ftxui::Event::Character(Controls::SongScreen::PAUSE)){
+                    player.pause();
+                    playbackState = "Paused";
+                    return true;
+                }
 
-                player.resume();
+                if(event == ftxui::Event::Character(Controls::SongScreen::VOLUME_DOWN)){
 
-                playbackState = "Now Playing";
+                    player.decreaseVolume(0.1f);
 
-                return true;
-            }
-
-            if(event == ftxui::Event::Character(Controls::SongScreen::STOP)){
-
-                player.stop();
-
-                playbackState = "Stopped";
-
-                return true;
-            }
-
-            if(event == ftxui::Event::Character(Controls::SongScreen::VOLUME_DOWN)){
-
-                player.decreaseVolume(0.1f);
-
-                return true;
-            }
+                    return true;
+                }
 
             if(event == ftxui::Event::Character(Controls::SongScreen::VOLUME_UP)){
 
@@ -176,13 +174,6 @@ namespace Rose::UI{
             if(event == ftxui::Event::Character(Controls::SongScreen::PAN_RIGHT)){
 
                 player.panRight(0.1f);
-
-                return true;
-            }
-
-            if(event == ftxui::Event::Character(Controls::SongScreen::VOLUME_UP)){
-
-                player.increaseVolume(0.1f);
 
                 return true;
             }
@@ -234,7 +225,6 @@ namespace Rose::UI{
 
             if(songList.searching) return false;
 
-            // Shift + Left / Right
             if(event == ftxui::Event::Special(Controls::SongScreen::SEEK_LEFT)){
 
                 const auto info = player.info();
@@ -301,18 +291,8 @@ namespace Rose::UI{
 
     }
 
-    void SongSubsystem::sortAlphabetically(){
-
-        songList.sortSongsAlphabetically();
-    }
-
-    void SongSubsystem::sortRandomly(){
-
-        songList.sortSongsRandomly();
-    }
-
     const ftxui::Component& SongSubsystem::render() const{
-
+        
         return screenComponent;
     }
 
