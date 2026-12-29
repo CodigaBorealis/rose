@@ -215,7 +215,7 @@ namespace Rose{
     void PlaybackBackend::unpauseCurrent(){
 
         if(!impl->soundInitialized) return;
-
+        
         if(impl->state.status != PlaybackStatus::Paused && impl->state.status != PlaybackStatus::Pausing) return;
         
         impl->pendingAction = Impl::PendingAction::None;
@@ -304,11 +304,7 @@ namespace Rose{
 
             case Impl::PendingAction::Stop:
 
-                ma_sound_stop(&impl->currentSound);
-
-                ma_sound_seek_to_pcm_frame(&impl->currentSound, 0);
-
-                impl->state.status = PlaybackStatus::Stopped;
+                releaseCurrentSound();
 
                 break;
 
@@ -324,9 +320,15 @@ namespace Rose{
 
         if(!impl->soundInitialized) return;
 
+        ma_sound_stop(&impl->currentSound);
+
         ma_sound_uninit(&impl->currentSound);
 
         impl->soundInitialized = false;
+
+        impl->state.status = PlaybackStatus::Stopped;
+        impl->state.position = std::chrono::milliseconds{0};
+        impl->state.currentSoundPath.clear();
     }
 
     float PlaybackBackend::getVolume() const noexcept{

@@ -1,5 +1,6 @@
 #include "roseplayer/UI/PlaylistSubsystem.hpp"
 #include "roseplayer/Database/LibraryManager.hpp"
+#include "roseplayer/UI/PlayerControls.hpp"
 #include "roseplayer/UI/SongListModel.hpp"
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_options.hpp>
@@ -14,22 +15,14 @@ namespace Rose::UI{
 
             const auto selected = playlistList.selectedPlaylistIndex;
 
-            if(selected == static_cast<int>(playlistList.playlists.size())) showCreatePlaylistModal = true;
-            
-        };
-
-        playlistOptions.on_change = [this]{
-
-            const int selected = playlistList.selectedPlaylistIndex;
-
-            if(selected < 0 || selected >= static_cast<int>(playlistList.playlists.size())){
-
-                playlistList.setSongs({});
-
-                screen.Post(ftxui::Event::Custom);
+            if(selected == static_cast<int>(playlistList.playlists.size())){
+                
+                showCreatePlaylistModal = true;
 
                 return;
             }
+
+            if(selected < 0 || selected >= static_cast<int>(playlistList.playlists.size())) return;
 
             const auto playlistID = playlistList.playlists[selected].id;
 
@@ -60,6 +53,20 @@ namespace Rose::UI{
 
             screen.Post(ftxui::Event::Custom);
             
+        };
+
+        playlistOptions.on_change = [this]{
+
+            const int selected = playlistList.selectedPlaylistIndex;
+
+            if(selected < 0 || selected >= static_cast<int>(playlistList.playlists.size())){
+
+                playlistList.setSongs({});
+
+                screen.Post(ftxui::Event::Custom);
+
+                return;
+            }
         };
 
         playlistMenu = ftxui::Menu(&playlistList.playlistsLabels, &playlistList.selectedPlaylistIndex, playlistOptions);
@@ -98,6 +105,37 @@ namespace Rose::UI{
         buildModal();
         
         screenComponent = ftxui::Modal(content, modal, &showCreatePlaylistModal);
+
+        screenComponent = ftxui::CatchEvent(screenComponent, [this](ftxui::Event event){
+
+            if(showCreatePlaylistModal){
+
+                if(event == ftxui::Event::Escape){
+
+                    showCreatePlaylistModal = false;
+                    return true;
+                }
+                
+                return false;
+            }
+
+            if(event == ftxui::Event::Tab) return true;
+            
+            if(event == ftxui::Event::Character(Controls::PlaylistScreen::CREATE)){
+
+                showCreatePlaylistModal = true;
+
+                return true;
+            }
+
+            if(event == ftxui::Event::Character(Controls::PlaylistScreen::RELOAD)){
+
+                reload();
+                return true;
+            }
+
+            return false;
+        });
     }
 
     void PlaylistSubsystem::buildModal(){
@@ -193,9 +231,7 @@ namespace Rose::UI{
     void PlaylistSubsystem::initialize(){
 
        reload();
-       buildScreen();
-
-       
+       buildScreen();       
     }
 
     void PlaylistSubsystem::reload(){

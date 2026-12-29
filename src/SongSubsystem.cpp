@@ -99,7 +99,7 @@ namespace Rose::UI{
 
             auto controlsPanel = ftxui::hbox({
 
-                ftxui::text("[p] Pause  [r] Resume  [s] Stop  [-/=] Pitch  [[/]] Pan  [,/.] Volume  [m] Mute  [k] sort  [f] find")
+                ftxui::text("[p] Pause [s] Stop  [-/=] Pitch  [[/]] Pan  [,/.] Volume  [m] Mute  [k] sort  [f] find [l] reload")
                 | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex,
             }) | ftxui::border | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3);
 
@@ -131,9 +131,16 @@ namespace Rose::UI{
 
                 if(event == ftxui::Event::Tab) return true;
                 
-                if (event == ftxui::Event::Character(Controls::SongScreen::PAUSE)){
+                if(event == ftxui::Event::Character(Controls::SongScreen::PAUSE)){
                     player.pause();
                     playbackState = "Paused";
+                    return true;
+                }
+
+                if(event == ftxui::Event::Character(Controls::SongScreen::STOP)){
+
+                    player.stop();
+                    playbackState = "Stopped";
                     return true;
                 }
 
