@@ -44,6 +44,8 @@ namespace Rose{
 
         void update();
 
+        bool isCurrentTrack(const std::filesystem::path& file) const;
+        
         std::vector<float> consumePcmFrames(std::size_t maxSamples);
         
         private:

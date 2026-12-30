@@ -280,6 +280,9 @@ add_executable(Roseplayer
     src/SongListModel.cpp
     src/VisualizerState.cpp
     src/StringUtils.cpp
+    src/PlaylistModel.cpp
+    src/SongSubsystem.cpp
+    src/PlaylistSubsystem.cpp
 )
 
 target_link_libraries(Roseplayer

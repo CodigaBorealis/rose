@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <chrono>
 #include <vector>
+#include <functional>
+
 namespace Rose{
 
     struct SongID{
@@ -212,3 +214,56 @@ namespace Rose{
         std::shared_ptr<const std::vector<float>> pcmFrames;
     };
 }       
+
+namespace std {
+
+    template<>
+    struct hash<Rose::SongID> {
+        std::size_t operator()(const Rose::SongID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+    template<>
+    struct hash<Rose::PlaylistID> {
+        std::size_t operator()(const Rose::PlaylistID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+    template<>
+    struct hash<Rose::ArtistID> {
+        std::size_t operator()(const Rose::ArtistID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+    template<>
+    struct hash<Rose::AlbumID> {
+        std::size_t operator()(const Rose::AlbumID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+    template<>
+    struct hash<Rose::GenreID> {
+        std::size_t operator()(const Rose::GenreID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+    template<>
+    struct hash<Rose::ArtworkID> {
+        std::size_t operator()(const Rose::ArtworkID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+    template<>
+    struct hash<Rose::AudioFileID> {
+        std::size_t operator()(const Rose::AudioFileID& v) const noexcept {
+            return std::hash<std::uint64_t>{}(v.id);
+        }
+    };
+
+}

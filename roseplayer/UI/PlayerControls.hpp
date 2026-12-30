@@ -2,15 +2,10 @@
 
 namespace Rose::UI::Controls{
 
-        namespace Playback{
+    namespace SongScreen{
 
         constexpr char PAUSE = 'p';
-        constexpr char RESUME = 'r';
         constexpr char STOP = 's';
-    }
-
-    namespace Audio{
-
         constexpr char MUTE = 'm';
         constexpr char VOLUME_DOWN = ',';
         constexpr char VOLUME_UP = '.';
@@ -18,15 +13,24 @@ namespace Rose::UI::Controls{
         constexpr char PITCH_UP = '=';
         constexpr char PAN_LEFT = '[';
         constexpr char PAN_RIGHT = ']';
+        constexpr char SORT_ALPHABETICALLY = 'k';
+        constexpr char SORT_RANDOMLY = 'K';
+        constexpr char SEARCH = 'f';
+        constexpr char RELOAD = 'r';
+
+        constexpr const char* SEEK_LEFT = "\x1B[1;2D";
+        constexpr const char* SEEK_RIGHT = "\x1B[1;2C";
+
+    }
+
+    namespace PlaylistScreen{
+
+            constexpr char CREATE = 'n';
+            constexpr char RELOAD = 'r';
     }
 
     namespace Application{
 
-        constexpr char RELOAD = 'l';
         constexpr char QUIT = 'q';
-        constexpr char SORT = 'k';
-        constexpr char RANDOM = 'K';
-
     }
-
 }

@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <optional>
+#include <string_view>
 #include "roseplayer/Core/Bootstrap.hpp"
 #include "roseplayer/Database/Database.hpp"
 
@@ -17,7 +18,8 @@
     #include <unistd.h>
 #endif
 
-namespace {
+namespace{
+    
 
     std::filesystem::path getExecutablePath(){
 
@@ -94,7 +96,7 @@ namespace {
     }
 
     bool isPortableMode(const std::filesystem::path& exeDir){
-
+        
         const char* envPortable = std::getenv("ROSEPLAYER_PORTABLE");
 
         if(envPortable && std::string_view(envPortable) == "1") return true;

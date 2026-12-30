@@ -1,7 +1,9 @@
 #include "roseplayer/UI/SongListModel.hpp"
 #include "roseplayer/Utils/StringUtils.hpp"
+#include <cstddef>
 #include <numeric>
 #include <random>
+#include <string>
 
 namespace Rose::UI{
 
@@ -83,9 +85,9 @@ namespace Rose::UI{
         
         labels.reserve(displayOrder.size());
 
-        for(std::size_t index : displayOrder){
+        for(std::size_t x = 0; x < displayOrder.size(); x ++){
 
-            labels.push_back(songs[index].title);
+            labels.push_back(songs[x].title);
         }
     }
 

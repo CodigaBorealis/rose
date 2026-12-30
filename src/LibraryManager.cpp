@@ -1,4 +1,5 @@
 #include "roseplayer/Database/LibraryManager.hpp"
+#include "roseplayer/Core/Types.hpp"
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -102,11 +103,7 @@ namespace Rose{
 
         std::unique_lock lock{mutex};
 
-        auto song = getSong(id);
-
-        if(!song) return;
-
-        database.updateSong(*song);
+        if(auto song = database.getSongData(id)) database.updateSong(*song);
     }
 
     std::optional<Song> LibraryManager::getSong(SongID id) const{
@@ -138,14 +135,13 @@ namespace Rose{
         
         std::unique_lock lock{mutex};
 
-        auto track = getSong(firstTrack);
-
         auto id = database.createPlaylist(name);
+        
+        if(firstTrack.id != 0 ){
 
-        if(!track) return id;
-
-        addToPlaylist(track->id, id, 0);
-
+            if(auto track = database.getSongData(firstTrack)) database.addSongToPlaylist(track->id, id, 0);
+        }
+        
         return id;
     }
 
@@ -160,11 +156,7 @@ namespace Rose{
 
         std::unique_lock lock{mutex};
 
-        auto playlist = getPlaylist(id);
-
-        if(!playlist) return;
-
-        database.updatePlaylist(*playlist);
+        if(auto playlist = database.getPlaylistData(id)) database.updatePlaylist(*playlist);
     }
 
     void LibraryManager::addToPlaylist(SongID songID, PlaylistID playlistID, std::size_t index){
@@ -181,7 +173,7 @@ namespace Rose{
         return database.getAllPlaylists();
     }
 
-    std::optional<Playlist> LibraryManager::getPlaylist(PlaylistID id) const{
+    std::optional<Playlist> LibraryManager::getPlaylistData(PlaylistID id) const{
 
         std::shared_lock lock{mutex};
 
@@ -258,5 +250,10 @@ namespace Rose{
         if(addedCount) *addedCount = added;
 
         return true;
+    }
+
+    std::vector<PlaylistEntry> LibraryManager::getPlaylistEntries(PlaylistID id) const{
+
+        return database.getPlaylistEntries(id);
     }
 }

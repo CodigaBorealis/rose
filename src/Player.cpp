@@ -70,10 +70,20 @@ namespace Rose{
             for(const auto& command : pendingCommands){
 
                 switch(command.type){
-
+                    //Im not proud of this
                 case PlayerCommandType::Play:
 
-                    if(decoder.open(command.filepath)) backend.playTrack(decoder);
+                    if(!backend.isCurrentTrack(command.filepath)){
+
+                        if(decoder.open(command.filepath)){
+                        
+                            backend.playTrack(decoder);
+
+                            break;
+                        }
+                    }
+                    
+                    resume();
 
                     break;
 
