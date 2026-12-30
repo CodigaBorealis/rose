@@ -21,6 +21,7 @@
 #include "roseplayer/UI/PlaylistSubsystem.hpp"
 #include "roseplayer/UI/SongListModel.hpp"
 #include "roseplayer/UI/SongSubsystem.hpp"
+#include "roseplayer/UI/Theme.hpp"
 
 
 namespace Rose{
@@ -45,9 +46,10 @@ namespace Rose{
         std::jthread uiThread;
         std::jthread refreshThread;
 
+        UI::Theme::Theme theme{UI::Theme::ROSE};
         UI::KeybindRouter globalBinds{};
-        UI::SongSubsystem songsScreen{library, player, screen};
-        UI::PlaylistSubsystem playlistScreen{player, library, screen};
+        UI::SongSubsystem songsScreen{theme, library, player, screen};
+        UI::PlaylistSubsystem playlistScreen{theme, player, library, screen};
 
         int selectedTab{0};
 
@@ -116,20 +118,20 @@ namespace Rose{
 
             if(x == selectedTab){
 
-                label = label | ftxui::bold | ftxui::inverted;
+                label = label | ftxui::bold | ftxui::inverted | ftxui::color(theme.selected);
 
             }else{
 
-                label = label | ftxui::dim;
+                label = label | ftxui::dim | ftxui::color(theme.muted);
             }
 
             tabItems.push_back(std::move(label));
 
-            if(x + 1 < tabs.size())  tabItems.push_back(ftxui::text("  |  "));
+            if(x + 1 < tabs.size())  tabItems.push_back(ftxui::text("  |  ")  | ftxui::color(theme.border));
         
         }
 
-        return ftxui::hbox(std::move(tabItems)) | ftxui::border;
+        return ftxui::hbox(std::move(tabItems)) | ftxui::border | ftxui::color(theme.border); 
     };
 
     void PlayerUI::Impl::runUILoop(){
@@ -143,7 +145,7 @@ namespace Rose{
                 buildTabBar(),
                 tabs->Render() | ftxui::flex,
                 
-            })| ftxui::flex;
+            })| ftxui::flex | ftxui::bgcolor(theme.background);
         
         });
 
@@ -241,11 +243,11 @@ namespace Rose{
 
     ftxui::Component PlayerUI::Impl::renderSettingsScreen(){
 
-        return ftxui::Renderer([] {
+        return ftxui::Renderer([this] {
 
             return ftxui::vbox({
-                ftxui::text("Coming soon...") | ftxui::bold,
-            }) | ftxui::border | ftxui::flex;
+                ftxui::text("Coming soon...") | ftxui::bold | ftxui::color(theme.primary),
+            }) | ftxui::border | ftxui::flex | ftxui::color(theme.border);
         });
 
     }

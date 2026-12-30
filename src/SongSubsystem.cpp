@@ -2,6 +2,7 @@
 #include "roseplayer/UI/PlayerControls.hpp"
 #include "roseplayer/UI/SongSubsystem.hpp"
 #include "roseplayer/Player/Player.hpp"
+#include "roseplayer/UI/Theme.hpp"
 #include "roseplayer/Utils/StringUtils.hpp"
 #include "roseplayer/Database/LibraryManager.hpp"
 #include <ftxui/component/event.hpp>
@@ -32,9 +33,9 @@ namespace Rose::UI{
         
         };
 
-        auto searchInput = ftxui::Input(&songList.searchQuery, "Search songs...", inputOption);
+        auto searchInput = ftxui::Input(&songList.searchQuery, "Search songs...", inputOption) | ftxui::color(theme.muted);
 
-        auto menu = ftxui::Menu(&songList.labels, &songList.selectedIndex, menuOption);
+        auto menu = ftxui::Menu(&songList.labels, &songList.selectedIndex, menuOption) | ftxui::color(theme.foreground);
 
         auto container = ftxui::Container::Tab({
 
@@ -63,33 +64,34 @@ namespace Rose::UI{
             const std::size_t totalSongs = songList.totalCount();
 
             auto libraryPanel = ftxui::vbox({
-                ftxui::text(std::format("Library ({} tracks)", totalSongs)) | ftxui::bold,
+                ftxui::text(std::format("Library ({} tracks)", totalSongs)) | ftxui::bold | ftxui::color(theme.primary),
                 ftxui::separator(),
                 searchInput->Render(),
                 ftxui::separator(),
-                totalSongs == 0 ? (ftxui::text("No songs found.") | ftxui::dim) : (menu->Render() | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex),
-            }) | ftxui::border | ftxui::flex;
+                totalSongs == 0 ? (ftxui::text("No songs found.") | ftxui::dim | ftxui::color(theme.muted)) : (menu->Render() | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex),
+
+            }) | ftxui::border | ftxui::flex | ftxui::color(theme.border);
 
             const bool isPlaying = (info.status == PlaybackStatus::Playing);
 
             if(info.pcmFrames && !info.pcmFrames->empty() && isPlaying) visualizer.updateFromPCM(*info.pcmFrames);
-        
+            
             auto playbackPanel = ftxui::vbox({
 
-                ftxui::text(lastPlayedTrack) | ftxui::bold,
-                ftxui::text(std::format("{} / {}", Utils::formatTime(posSec), Utils::formatTime(durSec))),
-                ftxui::gauge(ratio),
-                ftxui::text(playbackState) | ftxui::dim,
+                ftxui::text(lastPlayedTrack) | ftxui::bold | ftxui::color(theme.primary),
+                ftxui::text(std::format("{} / {}", Utils::formatTime(posSec), Utils::formatTime(durSec))) | ftxui::color(theme.muted),
+                ftxui::gauge(ratio) | ftxui::color(theme.primary),
+                ftxui::text(playbackState) | ftxui::dim | ftxui::color(theme.secondary),
                 ftxui::separator(),
-                visualizer.render(isPlaying) | ftxui::flex,
+                visualizer.render(isPlaying) | ftxui::flex | ftxui::color(theme.visualizer),
                 ftxui::separator(),
-                ftxui::text(std::format("Volume: {:.0f}%", volume * 100)),
-                ftxui::gauge(volume),
-                ftxui::text(std::format("Pitch: {:.2f}x", pitch)),
-                ftxui::gauge(pitchRatio),
-                ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)),
-                ftxui::gauge(panRatio),
-            }) | ftxui::border | ftxui::flex;
+                ftxui::text(std::format("Volume: {:.0f}%", volume * 100)) | ftxui::color(theme.foreground),
+                ftxui::gauge(volume) | ftxui::color(theme.secondary),
+                ftxui::text(std::format("Pitch: {:.2f}x", pitch)) | ftxui::color(theme.foreground),
+                ftxui::gauge(pitchRatio) | ftxui::color(theme.secondary),
+                ftxui::text(std::format("Pan: {}{:.0f}%", pan < 0 ? "L " : pan > 0 ? "R " : "C ", std::abs(pan) * 100)) | ftxui::color(theme.foreground),
+                ftxui::gauge(panRatio) | ftxui::color(theme.secondary),
+            }) | ftxui::border | ftxui::color(theme.border) |ftxui::flex;
 
             auto middleSplit = ftxui::hbox({
 
@@ -97,11 +99,28 @@ namespace Rose::UI{
             playbackPanel | ftxui::flex,
             }) | ftxui::flex;
 
+            //Compiler panics if you put this directly inside the controlsPanel text
+            const auto controlsText = std::format(
+                "Pause [{}] Stop [{}] Pitch [{}/{}] Pan [{}/{}] Volume [{}/{}] Mute [{}] Sort [{}] Shuffle [{}] Search [{}] Reload [{}]",
+                Controls::SongScreen::PAUSE,
+                Controls::SongScreen::STOP,
+                Controls::SongScreen::PITCH_DOWN,
+                Controls::SongScreen::PITCH_UP,
+                Controls::SongScreen::PAN_LEFT,
+                Controls::SongScreen::PAN_RIGHT,
+                Controls::SongScreen::VOLUME_DOWN,
+                Controls::SongScreen::VOLUME_UP,
+                Controls::SongScreen::MUTE,
+                Controls::SongScreen::SORT_ALPHABETICALLY,
+                Controls::SongScreen::SORT_RANDOMLY,
+                Controls::SongScreen::SEARCH,
+                Controls::SongScreen::RELOAD);
+
             auto controlsPanel = ftxui::hbox({
 
-                ftxui::text("[p] Pause [s] Stop  [-/=] Pitch  [[/]] Pan  [,/.] Volume  [m] Mute  [k] sort  [f] find [l] reload")
-                | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex,
-            }) | ftxui::border | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3);
+                ftxui::text(controlsText) | ftxui::color(theme.accent)
+                | ftxui::vscroll_indicator | ftxui::frame | ftxui::flex | ftxui::color(theme.accent),
+            }) | ftxui::border | ftxui::color(theme.border) | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3);
 
             return ftxui::vbox({
                 std::move(middleSplit),

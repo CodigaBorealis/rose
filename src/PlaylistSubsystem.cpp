@@ -3,8 +3,10 @@
 #include "roseplayer/Player/Player.hpp"
 #include "roseplayer/UI/PlayerControls.hpp"
 #include "roseplayer/UI/SongListModel.hpp"
+#include "roseplayer/UI/Theme.hpp"
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_options.hpp>
+#include <ftxui/dom/elements.hpp>
 
 namespace Rose::UI{
 
@@ -76,30 +78,57 @@ namespace Rose::UI{
         leftPanel = ftxui::Renderer(playlistMenu, [this] {
 
             return ftxui::vbox({
-                ftxui::text("Playlists") | ftxui::bold,
+                ftxui::text("Playlists") | ftxui::bold | ftxui::color(theme.primary),
                 ftxui::separator(),
                 playlistMenu->Render()
                     | ftxui::vscroll_indicator
                     | ftxui::frame
                     | ftxui::flex
-            }) | ftxui::border | ftxui::flex;
+                    | ftxui::color(theme.foreground)
+
+            }) | ftxui::border | ftxui::flex | ftxui::color(theme.border);
         });
 
         rightPanel = ftxui::Renderer(trackMenu, [this] {
 
             return ftxui::vbox({
-                ftxui::text(currentPlaylist) | ftxui::bold,
+                ftxui::text(currentPlaylist) | ftxui::bold | ftxui::color(theme.primary),
                 ftxui::separator(),
                 trackMenu->Render()
                     | ftxui::vscroll_indicator
                     | ftxui::frame
                     | ftxui::flex
-            }) | ftxui::border | ftxui::flex;
+                    | ftxui::color(theme.foreground)
+            }) | ftxui::border | ftxui::flex | ftxui::color(theme.border);
         });
 
-        content = ftxui::Container::Horizontal({
+        auto panels = ftxui::Container::Horizontal({
+
             leftPanel | ftxui::flex,
             rightPanel | ftxui::flex
+        });
+
+        auto controlsPanel = ftxui::Renderer([this] {
+
+            return ftxui::hbox({
+                ftxui::text(std::format("[{}] New playlist [{}] Reload",
+                     Controls::PlaylistScreen::CREATE,
+                    Controls::PlaylistScreen::RELOAD))
+                    | ftxui::vscroll_indicator
+                    | ftxui::frame
+                    | ftxui::flex
+                    | ftxui::color(theme.accent)
+            })
+            | ftxui::border
+            | ftxui::color(theme.border)
+            | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, 3);
+            
+        });
+
+        content = ftxui::Container::Vertical({
+
+            panels | ftxui::flex,
+            controlsPanel
         });
 
         buildModal();
@@ -155,7 +184,7 @@ namespace Rose::UI{
 
         for(std::size_t x = 0; x < songs->size(); ++x){
 
-            auto checkbox = ftxui::Checkbox((*songs)[x].title, &(*selectedSongs)[x].selected);
+            auto checkbox = ftxui::Checkbox((*songs)[x].title, &(*selectedSongs)[x].selected) | ftxui::color(theme.accent);
 
             songContainer->Add(checkbox);
         }
@@ -180,12 +209,12 @@ namespace Rose::UI{
             playlistList.setPlaylists(library.getAllPlaylists());
 
             showCreatePlaylistModal = false;
-        });
+        }) | ftxui::color(theme.primary);
 
         auto cancelButton = ftxui::Button("Cancel", [this]{
 
             showCreatePlaylistModal = false;
-        });
+        }) | ftxui::color(theme.secondary);
 
         auto buttons = ftxui::Container::Horizontal({
             
@@ -200,22 +229,24 @@ namespace Rose::UI{
             buttons
         });
 
-        modal = ftxui::Renderer(container,[=]{
+        modal = ftxui::Renderer(container,[=, this]{
 
             return ftxui::vbox({
-                ftxui::text("Create playlist") | ftxui::bold,
+                ftxui::text("Create playlist") | ftxui::bold | ftxui::color(theme.primary),
                 ftxui::separator(),
 
-                ftxui::text("Name:"),
+                ftxui::text("Name:") | ftxui::color(theme.secondary),
                 nameInput->Render(),
 
                 ftxui::separator(),
-                ftxui::text("Select songs:") | ftxui::bold,
+                ftxui::text("Select songs:") | ftxui::bold | ftxui::color(theme.accent),
 
                 songContainer->Render()
                     | ftxui::vscroll_indicator
                     | ftxui::frame
-                    | ftxui::flex,
+                    | ftxui::flex
+                    | ftxui::color(theme.border)
+                    ,
 
                 ftxui::separator(),
 

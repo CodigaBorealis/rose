@@ -5,7 +5,6 @@ namespace Rose::UI::Controls{
     namespace SongScreen{
 
         constexpr char PAUSE = 'p';
-        constexpr char RESUME = 'r';
         constexpr char STOP = 's';
         constexpr char MUTE = 'm';
         constexpr char VOLUME_DOWN = ',';
@@ -17,7 +16,7 @@ namespace Rose::UI::Controls{
         constexpr char SORT_ALPHABETICALLY = 'k';
         constexpr char SORT_RANDOMLY = 'K';
         constexpr char SEARCH = 'f';
-        constexpr char RELOAD = 'l';
+        constexpr char RELOAD = 'r';
 
         constexpr const char* SEEK_LEFT = "\x1B[1;2D";
         constexpr const char* SEEK_RIGHT = "\x1B[1;2C";
@@ -27,7 +26,7 @@ namespace Rose::UI::Controls{
     namespace PlaylistScreen{
 
             constexpr char CREATE = 'n';
-            constexpr char RELOAD = 'l';
+            constexpr char RELOAD = 'r';
     }
 
     namespace Application{

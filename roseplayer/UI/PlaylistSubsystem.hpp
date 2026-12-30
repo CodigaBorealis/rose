@@ -12,12 +12,18 @@ namespace Rose{
 
 namespace Rose::UI{
     
+    namespace Theme{
+        
+        struct Theme;
+    }
+
     class PlaylistSubsystem{
 
         public:
         
-        PlaylistSubsystem(Player& player, LibraryManager& library, ftxui::ScreenInteractive& screen)
+        PlaylistSubsystem(UI::Theme::Theme& theme, Player& player, LibraryManager& library, ftxui::ScreenInteractive& screen)
             :
+            theme(theme),
             player(player),
             library(library),
             screen(screen)
@@ -33,6 +39,7 @@ namespace Rose::UI{
         void buildScreen();
         void buildModal();
         
+        const UI::Theme::Theme& theme;
         Player& player;
         LibraryManager& library;
         SongListModel songList{};
